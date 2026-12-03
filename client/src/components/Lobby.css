@@ -2,8 +2,6 @@
   width: 100%;
   height: 100%;
   display: flex;
-  align-items: center;
-  justify-content: center;
   background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #16213e 100%);
   overflow-y: auto;
   padding: 16px;
@@ -15,6 +13,8 @@
   border-radius: 16px;
   padding: clamp(20px, 4vh, 40px) clamp(20px, 5vw, 60px);
   width: min(100%, 480px);
+  /* Centers the box, but keeps its top reachable when it is taller than the screen */
+  margin: auto;
   min-width: 0;
   position: relative;
   box-sizing: border-box;
@@ -100,7 +100,8 @@
 
 .room-input {
   flex: 1;
-  padding: 15px;
+  min-width: 0;
+  padding: 15px 8px;
   font-size: 16px;
   font-weight: bold;
   background: #1a1a2e;
@@ -114,7 +115,8 @@
 
 .room-input::placeholder {
   color: #666;
-  letter-spacing: 1px;
+  font-size: 14px;
+  letter-spacing: 0;
   text-transform: none;
 }
 
@@ -141,12 +143,13 @@
 }
 
 .room-code {
-  font-size: 48px;
+  font-size: clamp(28px, 9vw, 48px);
   font-weight: bold;
   color: #4ecdc4;
-  letter-spacing: 8px;
+  letter-spacing: clamp(2px, 1vw, 8px);
   background: rgba(78, 205, 196, 0.1);
-  padding: 20px 40px;
+  max-width: 100%;
+  padding: 20px clamp(12px, 4vw, 40px);
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s;
@@ -160,6 +163,7 @@
 .room-code .copy-hint {
   position: absolute;
   bottom: -25px;
+  white-space: nowrap;
   left: 50%;
   transform: translateX(-50%);
   font-size: 12px;
@@ -201,4 +205,59 @@
 .ping-info {
   color: #4ecdc4 !important;
   font-family: monospace;
+}
+
+/* Phone held upright: "Back" gets its own line above the title */
+@media (max-width: 480px) {
+  .lobby-container {
+    padding-top: 52px;
+  }
+}
+
+/* Phone held sideways: everything has to fit in a low screen */
+@media (max-height: 480px) {
+  .lobby {
+    padding: 8px 16px;
+  }
+
+  .lobby-container {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+
+  .lobby-title {
+    margin-bottom: 10px;
+  }
+
+  .lobby-status {
+    gap: 8px;
+    padding: 0;
+  }
+
+  .lobby-status .spinner {
+    width: 24px;
+    height: 24px;
+  }
+
+  .room-code {
+    padding: 4px 24px;
+    font-size: 32px;
+  }
+
+  .room-code .copy-hint {
+    position: static;
+    display: block;
+    transform: none;
+    text-align: center;
+  }
+
+  .waiting-text,
+  .lobby-btn.cancel {
+    margin-top: 0 !important;
+  }
+
+  .error-message {
+    padding: 6px;
+    margin-bottom: 10px;
+  }
 }
