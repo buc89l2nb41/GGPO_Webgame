@@ -151,17 +151,11 @@
   box-shadow: inset 0 0 0 2px #4a5a70;
 }
 
-:root .control-group h3,
-:root .bindings-panel h3 {
+:root .control-group h3 {
   font-family: var(--pixel-font);
   font-weight: normal;
   font-size: clamp(9px, 2vmin, 12px);
   color: var(--p1);
-}
-
-:root .control-group:last-child h3,
-:root .bindings-panel.player-2 h3 {
-  color: var(--p2);
 }
 
 :root .control-group p {
@@ -223,7 +217,6 @@
     padding: 8px 20px;
   }
 
-  :root .title-screen .local-play,
   :root .title-screen .controls-preview,
   :root .title-screen .hint {
     display: none;

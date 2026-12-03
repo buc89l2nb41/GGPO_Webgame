@@ -20,6 +20,8 @@ export interface SpriteFrame {
 
 export interface Animation {
   frames: SpriteFrame[];
+  /** Played instead of frames once the attack has been guarded */
+  blockedFrames?: SpriteFrame[];
   frameDuration: number;
   loop: boolean;
   /** Map attack stateFrame to sprite by startup / active / recovery game frames */
@@ -36,7 +38,7 @@ export interface Animation {
   startupFrames?: SpriteFrame[];
   /** Play frames sequentially across KNOCKDOWN → GET_UP using stateFrame */
   knockdownSequence?: boolean;
-  /** Select frame from velocity during jump arc (12→16 at apex) */
+  /** Select frame from velocity during jump arc (0 = squat, last = knees tucked at the apex) */
   jumpArc?: boolean;
 }
 
@@ -54,6 +56,8 @@ const ANIMATION_CONFIG: Record<string, {
   startFrame?: number;
   /** Custom frame order (e.g. [22, 21, 22]) */
   frameIndices?: number[];
+  /** Frame order once the attack has been guarded, one entry per game frame */
+  blockedFrameIndices?: number[];
   phaseAttack?: { startup: number; active: number; recovery?: number };
   /** Custom filename for active-phase sprite in the same folder */
   activeFrameFile?: string;
@@ -80,41 +84,40 @@ const ANIMATION_CONFIG: Record<string, {
     ],
   },
   walk_forward: {
-    folder: 'walk',
-    frameCount: 11,
+    folder: 'walk_cycle',
+    frameCount: 12,
     frameDuration: 6,
     loop: true,
-    frameIndices: [14, 15, 16, 17, 18, 19, 20, 21, 22,23,24],
     states: [
       CharacterState.WALK_FORWARD,
     ],
   },
   walk_backward: {
-    folder: 'walk',
-    frameCount: 11,
+    folder: 'walk_cycle',
+    frameCount: 12,
     frameDuration: 6,
     loop: true,
-    frameIndices: [24,23, 22, 21, 20, 19, 18, 17, 16, 15, 14],
+    frameIndices: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
     states: [
       CharacterState.WALK_BACKWARD,
     ],
   },
   dash_forward: {
-    folder: 'dash',
-    frameCount: 9,
-    frameDuration: 6,
+    folder: 'dash_run',
+    frameCount: 6,
+    frameDuration: 5,
     loop: true,
-    frameIndices: [18, 19, 20, 21, 22, 23, 24, 25, 26],
     states: [
       CharacterState.DASH_FORWARD,
     ],
   },
   crouch: {
-    folder: 'crouch',
-    frameCount: 1,
+    folder: 'crouch_down',
+    frameCount: 3,
     frameDuration: 1,
     loop: false,
-    startFrame: 28,
+    // One entry per game frame
+    frameIndices: [0, 0, 1, 1, 2, 2, 2, 2],
     states: [
       CharacterState.CROUCH,
     ],
@@ -124,66 +127,70 @@ const ANIMATION_CONFIG: Record<string, {
     frameCount: 9,
     frameDuration: 1,
     loop: false,
-    activeFrameFile: 'crouch_sweep_03.png',
-    phaseAttack: { startup: 9, active: 6, recovery: 22 },
-    startupFrameIndices: [0, 0, 0, 0, 1, 1, 1, 2, 2],
-    recoveryFrameIndices: [3, 3, 4, 5, 6, 7, 8],
+    // One entry per game frame
+    frameIndices: [
+      0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5,
+      5, 5, 6, 6, 6, 7, 7, 7, 7, 0, 0, 0, 0, 8, 8, 8, 8,
+    ],
+    blockedFrameIndices: [
+      0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+      3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 1, 1,
+      1, 1, 8, 8, 8,
+    ],
     states: [
       CharacterState.CROUCH_HEAVY_KICK,
     ],
   },
   crouch_heavy_punch: {
-    folder: 'crouch_upper',
-    frameCount: 3,
+    folder: 'crouch_punch_heavy',
+    frameCount: 8,
     frameDuration: 1,
     loop: false,
-    frameIndices: [20, 21, 22],
-    activeFrameFile: 'crouch_upper_active.png',
-    startupFrameFile: 'crouch_attack_19.png',
-    startupFrameFolder: 'crouch_attack',
-    phaseAttack: { startup: 4, active: 4, recovery: 18 },
+    // One entry per game frame
+    frameIndices: [
+      0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5,
+      6, 6, 6, 7, 7, 7,
+    ],
     states: [
       CharacterState.CROUCH_HEAVY_PUNCH,
     ],
   },
   crouch_light_punch: {
-    folder: 'crouch_attack',
-    frameCount: 2,
+    folder: 'crouch_punch_light',
+    frameCount: 3,
     frameDuration: 1,
     loop: false,
-    frameIndices: [19, 14],
-    phaseAttack: { startup: 5, active: 2, recovery: 8 },
+    // One entry per game frame
+    frameIndices: [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 2],
     states: [
       CharacterState.CROUCH_LIGHT_PUNCH,
     ],
   },
   crouch_light_kick: {
-    folder: 'crouch_attack',
-    frameCount: 2,
+    folder: 'crouch_kick_light',
+    frameCount: 5,
     frameDuration: 1,
     loop: false,
-    frameIndices: [44, 38],
-    phaseAttack: { startup: 5, active: 2, recovery: 9 },
+    // One entry per game frame
+    frameIndices: [0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4],
     states: [
       CharacterState.CROUCH_LIGHT_KICK,
     ],
   },
   crouch_guard: {
-    folder: 'crouch_attack',
+    folder: 'crouch_guard',
     frameCount: 1,
     frameDuration: 1,
     loop: false,
-    startFrame: 19,
     states: [
       CharacterState.CROUCH_GUARD,
     ],
   },
   jump_arc: {
-    folder: 'jump_punch_light',
+    folder: 'jump_arc',
     frameCount: 5,
     frameDuration: 1,
     loop: false,
-    frameIndices: [12, 13, 14, 15, 16],
     jumpArc: true,
     states: [
       CharacterState.JUMP_START,
@@ -195,99 +202,114 @@ const ANIMATION_CONFIG: Record<string, {
     ],
   },
   jump_punch_heavy: {
-    folder: 'jump_punch_heavy',
-    frameCount: 1,
+    folder: 'air_punch_heavy',
+    frameCount: 6,
     frameDuration: 1,
     loop: false,
-    startFrame: 0,
+    // One entry per game frame
+    frameIndices: [
+      0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5,
+      5,
+    ],
     states: [
       CharacterState.JUMP_HEAVY_PUNCH,
     ],
   },
   jump_kick_light: {
-    folder: 'jump_kick_light',
-    frameCount: 1,
+    folder: 'air_kick_light',
+    frameCount: 3,
     frameDuration: 1,
     loop: false,
-    startFrame: 0,
+    // One entry per game frame
+    frameIndices: [0, 0, 0, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0],
     states: [
       CharacterState.JUMP_LIGHT_KICK,
     ],
   },
   jump_kick_heavy: {
-    folder: 'jump_kick_heavy',
-    frameCount: 1,
+    folder: 'air_kick_heavy',
+    frameCount: 4,
     frameDuration: 1,
     loop: false,
-    startFrame: 2,
+    // One entry per game frame
+    frameIndices: [
+      0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 3,
+      3, 3, 3,
+    ],
     states: [
       CharacterState.JUMP_HEAVY_KICK,
     ],
   },
   backdash: {
-    folder: 'jump',
-    frameCount: 1,
+    folder: 'backdash',
+    frameCount: 5,
     frameDuration: 1,
     loop: false,
-    startFrame: 6,
+    // One entry per game frame
+    frameIndices: [
+      0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3,
+      3, 4, 4, 4,
+    ],
     states: [
       CharacterState.DASH_BACKWARD,
     ],
   },
   punch_guard: {
-    folder: 'punch_combo',
+    folder: 'guard',
     frameCount: 1,
     frameDuration: 1,
     loop: false,
-    startFrame: 24,
     states: [
       CharacterState.STAND_GUARD,
       CharacterState.BLOCK_STUN,
     ],
   },
   punch_light: {
-    folder: 'punch_combo',
-    frameCount: 2,
+    folder: 'light_punch',
+    frameCount: 6,
     frameDuration: 1,
     loop: false,
-    frameIndices: [22, 21],
-    phaseAttack: { startup: 4, active: 2 },
+    // One entry per game frame
+    frameIndices: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     states: [
       CharacterState.STAND_LIGHT_PUNCH,
     ],
   },
   punch_heavy: {
-    folder: 'punch_combo',
-    frameCount: 5,
+    folder: 'heavy_punch',
+    frameCount: 9,
     frameDuration: 1,
     loop: false,
-    frameIndices: [29, 30, 31, 32, 33],
-    phaseAttack: { startup: 7, active: 4, recovery: 14 },
+    // One entry per game frame
+    frameIndices: [
+      0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6,
+      7, 7, 7, 8, 8,
+    ],
     states: [
       CharacterState.STAND_HEAVY_PUNCH,
     ],
   },
   kick_heavy: {
-    folder: 'kick_combo',
-    frameCount: 7,
+    folder: 'heavy_kick',
+    frameCount: 9,
     frameDuration: 1,
     loop: false,
-    frameIndices: [38, 39, 40, 41, 42, 43, 44],
-    phaseAttack: { startup: 10, active: 5, recovery: 20 },
-    recoveryFrameIndices: [13, 12, 11, 10, 9],
+    // One entry per game frame
+    frameIndices: [
+      0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5,
+      6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 8, 8, 8,
+    ],
     states: [
       CharacterState.STAND_HEAVY_KICK,
     ],
   },
   stand_light_kick: {
     folder: 'lowkick',
-    frameCount: 1,
+    frameCount: 5,
     frameDuration: 1,
     loop: false,
-    startFrame: 0,
-    phaseAttack: { startup: 5, active: 3, recovery: 8 },
-    startupFrameIndices: [0],
-    startupFrameFolder: 'idle',
+    // One entry per game frame: startup 5, active 3, recovery 8
+    frameIndices: [0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0, 0, 0, 4, 4],
     states: [
       CharacterState.STAND_LIGHT_KICK,
     ],
@@ -340,40 +362,52 @@ const ANIMATION_CONFIG: Record<string, {
   },
   hurt_light: {
     folder: 'hurt_light',
-    frameCount: 1,
+    frameCount: 5,
     frameDuration: 1,
     loop: false,
-    startFrame: 7,
+    // One entry per game frame
+    frameIndices: [0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4],
     states: [
       CharacterState.HIT_STUN_LIGHT,
     ],
   },
   hurt_heavy: {
     folder: 'hurt_heavy',
-    frameCount: 5,
+    frameCount: 7,
     frameDuration: 1,
     loop: false,
-    frameIndices: [4, 5, 6, 7, 8],
+    // One entry per game frame
+    frameIndices: [
+      0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6,
+      6, 6,
+    ],
     states: [
       CharacterState.HIT_STUN_HEAVY,
     ],
   },
   jump_punch_light: {
-    folder: 'jump_punch_light',
-    frameCount: 1,
+    folder: 'air_punch_light',
+    frameCount: 5,
     frameDuration: 1,
     loop: false,
-    startFrame: 27,
+    // One entry per game frame
+    frameIndices: [0, 0, 1, 1, 2, 2, 2, 1, 1, 3, 3, 4, 4],
     states: [
       CharacterState.JUMP_LIGHT_PUNCH,
     ],
   },
   knockdown: {
-    folder: 'knockdown',
-    frameCount: 49,
+    folder: 'down_and_up',
+    frameCount: 13,
     frameDuration: 1,
     loop: false,
     knockdownSequence: true,
+    // One entry per game frame: knockdown 30, get up 20
+    frameIndices: [
+      0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6,
+      6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10,
+      10, 10, 10, 11, 11, 11, 11, 12, 12, 12,
+    ],
     states: [
       CharacterState.KNOCKDOWN,
       CharacterState.GET_UP,
@@ -381,9 +415,15 @@ const ANIMATION_CONFIG: Record<string, {
   },
   victory: {
     folder: 'victory',
-    frameCount: 2,
-    frameDuration: 24,
-    loop: true,
+    frameCount: 7,
+    frameDuration: 1,
+    loop: false,
+    // One entry per game frame
+    frameIndices: [
+      0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4,
+      4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+      6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+    ],
     states: [
       CharacterState.VICTORY,
     ],
@@ -553,10 +593,12 @@ export class SpriteLoader {
     const frameIndices = config.frameIndices
       ?? Array.from({ length: config.frameCount }, (_, i) => startFrame + i);
 
-    const frames = frameIndices.map((frameIdx) => {
+    const toFrame = (frameIdx: number) => {
       const path = `/sprites/${config.folder}/${config.folder}_${frameIdx.toString().padStart(2, '0')}.png`;
       return toSpriteFrame(this.getCachedImage(path));
-    });
+    };
+    const frames = frameIndices.map(toFrame);
+    const blockedFrames = config.blockedFrameIndices?.map(toFrame);
 
     let activeFrame: SpriteFrame | undefined;
     if (config.activeFrameFile) {
@@ -598,6 +640,7 @@ export class SpriteLoader {
 
     const animation: Animation = {
       frames,
+      blockedFrames,
       frameDuration: config.frameDuration,
       loop: config.loop,
       phaseAttack: config.phaseAttack,
@@ -688,37 +731,17 @@ export class SpriteLoader {
 }
 
 export function getJumpArcFrameIndex(player: PlayerState): number {
-  const frameCount = 5;
-  const lastIndex = frameCount - 1;
-  /** Rise uses jump_punch_light_12 → _13 only (indices 0–1) */
-  const riseMaxIndex = 1;
+  /** 0 is the squat on the ground; 1 → 4 go from stretched out to knees tucked */
+  const tucked = 4;
 
-  if (player.state === CharacterState.JUMP_START) {
+  if (player.state === CharacterState.JUMP_START || player.state === CharacterState.LANDING) {
     return 0;
   }
 
-  if (player.state === CharacterState.LANDING) {
-    const landingFrames = 3;
-    const progress = Math.min(1, player.stateFrame / landingFrames);
-    return Math.round(progress * lastIndex);
-  }
-
-  if (player.state === CharacterState.JUMP_FALL) {
-    const vy = player.velocity.y;
-    const fallSpeed = GAME_CONFIG.GRAVITY_FALL * 10;
-    const fallProgress = Math.min(1, Math.max(0, vy) / fallSpeed);
-    return Math.round((1 - fallProgress) * lastIndex);
-  }
-
-  const vy = player.velocity.y;
-  const takeoffSpeed = Math.abs(GAME_CONFIG.JUMP_FORCE_FULL);
-
-  if (vy < 0) {
-    const riseProgress = 1 - Math.min(1, Math.abs(vy) / takeoffSpeed);
-    return Math.round(riseProgress * riseMaxIndex);
-  }
-
-  return riseMaxIndex;
+  const speed = Math.min(1, Math.abs(player.velocity.y) / Math.abs(GAME_CONFIG.JUMP_FORCE_FULL));
+  // The falling hurtbox ends at the knees, so the legs stay bent on the way down
+  const stretched = player.state === CharacterState.JUMP_FALL ? 2 : 1;
+  return stretched + Math.round((1 - speed) * (tucked - stretched));
 }
 
 function getSequentialPhaseSpriteIndex(
@@ -760,8 +783,6 @@ function getUniformPhaseSpriteIndex(
 
 const KNOCKDOWN_STATE_FRAMES = 30;
 const GET_UP_STATE_FRAMES = 20;
-/** The frames before this one still stand upright, which looked like the hit had missed */
-const KNOCKDOWN_FIRST_SPRITE = 7;
 
 function getKnockdownSequenceFrameIndex(
   player: PlayerState,
@@ -779,7 +800,7 @@ function getKnockdownSequenceFrameIndex(
 
   const totalDuration = KNOCKDOWN_STATE_FRAMES + GET_UP_STATE_FRAMES;
   const index = Math.floor((sequenceFrame * spriteCount) / totalDuration);
-  return Math.min(spriteCount - 1, Math.max(KNOCKDOWN_FIRST_SPRITE, index));
+  return Math.min(spriteCount - 1, Math.max(0, index));
 }
 
 function resolvePhaseStartupFrame(
@@ -811,6 +832,10 @@ export function getAnimationFrame(
   }
 
   const totalFrames = animation.frames.length;
+
+  if (animation.blockedFrames && player?.attackBlocked) {
+    return animation.blockedFrames[Math.min(frameCount, animation.blockedFrames.length - 1)];
+  }
 
   if (animation.jumpArc && player) {
     const frameIndex = Math.min(getJumpArcFrameIndex(player), totalFrames - 1);

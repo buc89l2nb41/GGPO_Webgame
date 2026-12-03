@@ -132,20 +132,6 @@ export function assignBindingKey(
   return next;
 }
 
-export function resetPlayerBindings(player: 1 | 2): StoredKeyBindings {
-  const current = loadKeyBindings();
-  const defaults = getDefaultKeyBindings();
-
-  if (player === 1) {
-    current.player1 = cloneBindings(defaults.player1);
-  } else {
-    current.player2 = cloneBindings(defaults.player2);
-  }
-
-  saveKeyBindings(current);
-  return current;
-}
-
 export function resetAllBindings(): StoredKeyBindings {
   const defaults = getDefaultKeyBindings();
   saveKeyBindings(defaults);

@@ -25,20 +25,15 @@ const ARROW_LABEL: Record<CommandDirection, string> = {
 
 const BUTTON_LABEL = { punch: '펀치', kick: '킥', any: '펀치나 킥' } as const;
 
-export interface MoveListPlayer {
-  label: string;
-  bindings: KeyBindings;
-}
-
 interface MoveListProps {
   commands: CommandMove[];
-  /** Keyboard players whose keys are shown. Empty on touch screens. */
-  players: MoveListPlayer[];
+  /** Keys to show. Null on touch screens. */
+  bindings: KeyBindings | null;
   isOnline: boolean;
   onClose: () => void;
 }
 
-export function MoveList({ commands, players, isOnline, onClose }: MoveListProps) {
+export function MoveList({ commands, bindings, isOnline, onClose }: MoveListProps) {
   useEffect(() => {
     // Runs before the game's own ESC (pause) and F5 (restart) handlers.
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -81,12 +76,12 @@ export function MoveList({ commands, players, isOnline, onClose }: MoveListProps
         </ul>
 
         <p>오른쪽을 보고 있을 때의 방향입니다. 왼쪽을 볼 때는 좌우를 반대로 누릅니다.</p>
-        {players.map(({ label, bindings }) => (
-          <p key={label} className="move-keys">
-            <b>{label}</b> 펀치 {keys(bindings.lightPunch, bindings.heavyPunch)} / 킥{' '}
+        {bindings && (
+          <p className="move-keys">
+            펀치 {keys(bindings.lightPunch, bindings.heavyPunch)} / 킥{' '}
             {keys(bindings.lightKick, bindings.heavyKick)}
           </p>
-        ))}
+        )}
         {isOnline && <p>온라인 대전은 기술표를 보는 동안에도 멈추지 않습니다.</p>}
       </div>
     </div>

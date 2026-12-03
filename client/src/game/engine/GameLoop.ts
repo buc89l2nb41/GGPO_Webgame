@@ -5,6 +5,7 @@
 
 import { GameState, cloneGameState, InputState } from './GameState';
 import { Renderer } from './Renderer';
+import { HitSounds } from '../audio/hitSounds';
 
 export const FRAME_RATE = 60;
 export const FRAME_TIME_MS = 1000 / FRAME_RATE;
@@ -24,6 +25,7 @@ export interface GameLoopStats {
 export class GameLoop {
   private state: GameState;
   private renderer: Renderer;
+  private hitSounds = new HitSounds();
   private updateFn: UpdateFunction;
   private inputProvider: InputProvider;
   
@@ -132,6 +134,7 @@ export class GameLoop {
     
     const renderStart = performance.now();
     this.renderer.render(this.state);
+    this.hitSounds.update(this.state);
     this.stats.renderTime = performance.now() - renderStart;
     
     this.animationFrameId = requestAnimationFrame(this.loop);

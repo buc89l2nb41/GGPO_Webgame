@@ -117,6 +117,8 @@ export interface PlayerState {
   /** Frames without input while standing idle (2s fidget trigger) */
   /** True after this attack instance has connected (one hit per technique) */
   attackHitLanded: boolean;
+  /** The current attack was guarded, so its recovery can look different */
+  attackBlocked: boolean;
   /** Hit while airborne — knockdown on landing if still in hitstun (KOF98) */
   airHitPending: boolean;
   /** Multi-hit attacks (e.g. dropkick) — hits connected so far */
@@ -148,6 +150,16 @@ export interface Projectile {
   lifetime: number;
 }
 
+/** Where and when an attack connected. The renderer works out the picture from its age. */
+export interface HitEffect {
+  kind: 'light' | 'heavy' | 'guard';
+  x: number;
+  y: number;
+  /** Side the defender is pushed to */
+  toRight: boolean;
+  startFrame: number;
+}
+
 export interface GameState {
   frameNumber: number;
   players: [PlayerState, PlayerState];
@@ -172,6 +184,7 @@ export interface GameState {
   comboDisplayUntilFrame: [number, number];
   /** Frames remaining to freeze simulation on hit (both players) */
   hitstopRemaining: number;
+  hitEffects: HitEffect[];
 }
 
 const STAGE_HEIGHT = 72000;
@@ -221,11 +234,10 @@ export const GAME_CONFIG = {
   DROPKICK_FINISHER_KNOCKBACK: 500,
   /** Frames of full-speed slide on knockdown finisher (like heavy hitstun) */
   DROPKICK_FINISHER_SLIDE_FRAMES: 20,
-  /** Rising uppercut: frame it leaves the ground, launch speeds, early invulnerability */
+  /** Rising uppercut: frame it leaves the ground, launch speeds */
   UPPERCUT_TAKEOFF_FRAME: 3,
   UPPERCUT_RISE_VELOCITY: -2000,
   UPPERCUT_FORWARD_VELOCITY: 260,
-  UPPERCUT_INVINCIBLE_FRAMES: 6,
   /** Upward speed given to a grounded opponent hit by the uppercut */
   UPPERCUT_LAUNCH_VELOCITY: -1300,
   /** Rapid kicks: one kick every this many frames, and how many of them the leg is out */
@@ -254,6 +266,8 @@ export const GAME_CONFIG = {
   HITSTOP_LIGHT_FRAMES: 3,
   HITSTOP_HEAVY_FRAMES: 5,
   HITSTOP_BLOCK_FRAMES: 2,
+  /** The longest hit effect is over after this many frames */
+  HIT_EFFECT_FRAMES: 24,
   /** Attack inputs buffered during recovery for link timing */
   ATTACK_INPUT_BUFFER_FRAMES: 4,
   /** Wider buffer for jump-in → grounded normal links (SF-style) */
@@ -338,6 +352,7 @@ export function createInitialPlayerState(playerIndex: number): PlayerState {
     jumpWithBackward: false,
     airAttackUsed: false,
     attackHitLanded: false,
+    attackBlocked: false,
     attackHitsLanded: 0,
     airHitPending: false,
     lightPunchPressFrame: -9999,
@@ -371,6 +386,7 @@ export function createInitialGameState(): GameState {
     comboDisplayCount: [0, 0],
     comboDisplayUntilFrame: [0, 0],
     hitstopRemaining: 0,
+    hitEffects: [],
   };
 }
 
@@ -458,6 +474,9 @@ export function cloneGameState(state: GameState): GameState {
     comboDisplayCount: [...state.comboDisplayCount] as [number, number],
     comboDisplayUntilFrame: [...state.comboDisplayUntilFrame] as [number, number],
     hitstopRemaining: state.hitstopRemaining,
+    hitEffects: state.hitEffects
+      .filter(effect => state.frameNumber - effect.startFrame < GAME_CONFIG.HIT_EFFECT_FRAMES)
+      .map(effect => ({ ...effect })),
   };
 }
 

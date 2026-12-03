@@ -5,6 +5,8 @@
 
 import {
   GameState,
+  HitEffect,
+  Box,
   PlayerState,
   InputState,
   CharacterState,
@@ -44,8 +46,8 @@ import {
 import { BASE_CHARACTER, getHitbox, getHurtbox, getStateData } from '../data/characters/BaseCharacter';
 import { boxesOverlap, applyKnockbackWithCornerPush, clampPlayerStageX } from '../systems/PhysicsSystem';
 
-/** Typical 60fps light attack frame data (SF-style) */
-const ATTACK_DATA: Record<string, { startup: number; active: number; recovery: number; damage: number; hitstun: number; blockstun: number }> = {
+/** Typical 60fps light attack frame data (SF-style). blockedRecovery replaces recovery once the attack is guarded. */
+const ATTACK_DATA: Record<string, { startup: number; active: number; recovery: number; blockedRecovery?: number; damage: number; hitstun: number; blockstun: number }> = {
   [CharacterState.STAND_LIGHT_PUNCH]: { startup: 4, active: 2, recovery: 6, damage: 30, hitstun: 14, blockstun: 9 },
   [CharacterState.STAND_HEAVY_PUNCH]: { startup: 7, active: 4, recovery: 14, damage: 70, hitstun: 18, blockstun: 12 },
   [CharacterState.STAND_LIGHT_KICK]: { startup: 5, active: 3, recovery: 8, damage: 50, hitstun: 16, blockstun: 11 },
@@ -53,7 +55,7 @@ const ATTACK_DATA: Record<string, { startup: number; active: number; recovery: n
   [CharacterState.CROUCH_LIGHT_PUNCH]: { startup: 5, active: 2, recovery: 6, damage: 20, hitstun: 14, blockstun: 5 },
   [CharacterState.CROUCH_HEAVY_PUNCH]: { startup: 4, active: 4, recovery: 18, damage: 65, hitstun: 17, blockstun: 11 },
   [CharacterState.CROUCH_LIGHT_KICK]: { startup: 5, active: 2, recovery: 6, damage: 20, hitstun: 14, blockstun: 4 },
-  [CharacterState.CROUCH_HEAVY_KICK]: { startup: 9, active: 6, recovery: 22, damage: 90, hitstun: 24, blockstun: 16 },
+  [CharacterState.CROUCH_HEAVY_KICK]: { startup: 9, active: 6, recovery: 22, blockedRecovery: 30, damage: 90, hitstun: 24, blockstun: 16 },
   // Jump normals — overhead; hitstun tuned for jump-in links (SF6: ~3f land + follow-up startup)
   [CharacterState.JUMP_LIGHT_PUNCH]: { startup: 4, active: 3, recovery: 6, damage: 20, hitstun: 15, blockstun: 8 },
   [CharacterState.JUMP_HEAVY_PUNCH]: { startup: 7, active: 4, recovery: 10, damage: 50, hitstun: 17, blockstun: 11 },
@@ -201,7 +203,10 @@ function updatePlayerState(
   if (isAttackingState(newPlayer.state)) {
     const attackData = ATTACK_DATA[newPlayer.state];
     if (attackData) {
-      const totalFrames = attackData.startup + attackData.active + attackData.recovery;
+      const recovery = newPlayer.attackBlocked
+        ? attackData.blockedRecovery ?? attackData.recovery
+        : attackData.recovery;
+      const totalFrames = attackData.startup + attackData.active + recovery;
 
       if (
         newPlayer.stateFrame < totalFrames &&
@@ -473,6 +478,7 @@ function updatePlayerState(
         newPlayer.jumpWithBackward = false;
         newPlayer.airAttackUsed = false;
         newPlayer.attackHitLanded = false;
+        newPlayer.attackBlocked = false;
       }
       break;
 
@@ -782,6 +788,7 @@ function tryJumpInLink(
   }
 
   player.attackHitLanded = false;
+  player.attackBlocked = false;
   return true;
 }
 
@@ -1104,6 +1111,7 @@ function startRapidKicks(player: PlayerState): boolean {
   player.state = CharacterState.SPECIAL_3;
   player.stateFrame = 0;
   player.attackHitLanded = false;
+  player.attackBlocked = false;
   player.attackHitsLanded = 0;
   player.directionHistory = [];
   player.velocity = { x: 0, y: 0 };
@@ -1120,10 +1128,10 @@ function startUppercut(player: PlayerState): boolean {
   player.state = CharacterState.SPECIAL_2;
   player.stateFrame = 0;
   player.attackHitLanded = false;
+  player.attackBlocked = false;
   player.attackHitsLanded = 0;
   player.directionHistory = [];
   player.velocity = { x: 0, y: 0 };
-  player.invincibleFrames = Math.max(player.invincibleFrames, GAME_CONFIG.UPPERCUT_INVINCIBLE_FRAMES);
   return true;
 }
 
@@ -1144,6 +1152,7 @@ function startDropkick(player: PlayerState): boolean {
   player.state = CharacterState.SPECIAL_1;
   player.stateFrame = 0;
   player.attackHitLanded = false;
+  player.attackBlocked = false;
   player.attackHitsLanded = 0;
   player.directionHistory = [];
   const forward = player.facingRight ? 1 : -1;
@@ -1197,6 +1206,7 @@ function tryAttack(player: PlayerState, justPressed: InputState, isCrouching: bo
         : CharacterState.STAND_LIGHT_PUNCH;
     player.stateFrame = 0;
     player.attackHitLanded = false;
+    player.attackBlocked = false;
     player.attackHitsLanded = 0;
     if (!airborne) player.velocity.x = 0;
     if (airborne) player.airAttackUsed = true;
@@ -1210,6 +1220,7 @@ function tryAttack(player: PlayerState, justPressed: InputState, isCrouching: bo
         : CharacterState.STAND_HEAVY_PUNCH;
     player.stateFrame = 0;
     player.attackHitLanded = false;
+    player.attackBlocked = false;
     player.attackHitsLanded = 0;
     if (!airborne) player.velocity.x = 0;
     if (airborne) player.airAttackUsed = true;
@@ -1223,6 +1234,7 @@ function tryAttack(player: PlayerState, justPressed: InputState, isCrouching: bo
         : CharacterState.STAND_LIGHT_KICK;
     player.stateFrame = 0;
     player.attackHitLanded = false;
+    player.attackBlocked = false;
     player.attackHitsLanded = 0;
     if (!airborne) player.velocity.x = 0;
     if (airborne) player.airAttackUsed = true;
@@ -1236,6 +1248,7 @@ function tryAttack(player: PlayerState, justPressed: InputState, isCrouching: bo
         : CharacterState.STAND_HEAVY_KICK;
     player.stateFrame = 0;
     player.attackHitLanded = false;
+    player.attackBlocked = false;
     player.attackHitsLanded = 0;
     if (!airborne) player.velocity.x = 0;
     if (airborne) player.airAttackUsed = true;
@@ -1644,6 +1657,25 @@ function holdRapidKickTarget(state: GameState): GameState {
   return { ...state, players };
 }
 
+/** Middle of the area where the attack touches the body */
+function getContactPoint(hitbox: Box, hurtbox: Box): { x: number; y: number } {
+  const middle = (start: number, size: number, bodyStart: number, bodySize: number) => {
+    const from = Math.max(start, bodyStart);
+    const to = Math.min(start + size, bodyStart + bodySize);
+    const point = Math.round((from + to) / 2);
+    return Math.round(Math.max(bodyStart, Math.min(bodyStart + bodySize, point)));
+  };
+  return {
+    x: middle(hitbox.x, hitbox.width, hurtbox.x, hurtbox.width),
+    y: middle(hitbox.y, hitbox.height, hurtbox.y, hurtbox.height),
+  };
+}
+
+function getHitEffectKind(attackerState: CharacterState, blocked: boolean): HitEffect['kind'] {
+  if (blocked) return 'guard';
+  return getHitstopFrames(attackerState, false) === GAME_CONFIG.HITSTOP_HEAVY_FRAMES ? 'heavy' : 'light';
+}
+
 function processHits(state: GameState): GameState {
   const newState: GameState = {
     ...state,
@@ -1706,9 +1738,20 @@ function processHits(state: GameState): GameState {
       const attackOverhead =
         stateData?.frameData?.isOverhead ?? isJumpAttackState(attacker.state);
       const attackLow = stateData?.frameData?.isLow ?? false;
-      const blocked = canGuardBlockAttack(defender, attackOverhead, attackLow);
+      const blocked = canGuardBlockAttack(
+        defender,
+        attackOverhead,
+        attackLow,
+        stateData?.frameData?.crouchBlockable,
+      );
       const blockStance = resolveDefenderBlockStance(defender);
       const isCrouchBlock = blockStance === 'crouch';
+      newState.hitEffects = [...newState.hitEffects, {
+        kind: getHitEffectKind(attacker.state, blocked),
+        ...getContactPoint(hitbox, hurtbox),
+        toRight: attacker.facingRight,
+        startFrame: state.frameNumber,
+      }];
 
       const isAirAttack = isJumpAttackState(attacker.state);
       const defenderAirborne = isDefenderAirborne(defender);
@@ -1762,6 +1805,7 @@ function processHits(state: GameState): GameState {
             velocity: { x: pushDir * velocity, y: pushedDefender.velocity.y },
           };
         }
+        newState.players[attackerIdx].attackBlocked = true;
         newState.hitstopRemaining = Math.max(
           newState.hitstopRemaining,
           getHitstopFrames(attacker.state, true),
@@ -2078,6 +2122,7 @@ function startNextRound(state: GameState): GameState {
   newState.comboDisplayCount = [0, 0];
   newState.comboDisplayUntilFrame = [0, 0];
   newState.hitstopRemaining = 0;
+  newState.hitEffects = [];
   newState.players = [createInitialPlayerState(0), createInitialPlayerState(1)];
   return newState;
 }

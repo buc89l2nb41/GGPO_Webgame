@@ -19,6 +19,8 @@ export interface FrameData {
   knockback: number;
   isLow: boolean;
   isOverhead: boolean;
+  /** Neither low nor overhead, and can be guarded while crouching too */
+  crouchBlockable?: boolean;
   canCancel: boolean;
   /** Gatling targets on hit confirm (SF-style). Omit = any light chains. [] = none. */
   chainTargets?: CharacterState[];
@@ -380,6 +382,7 @@ export const BASE_CHARACTER: CharacterData = {
         knockback: 400,
         isLow: false,
         isOverhead: false,
+        crouchBlockable: true,
         canCancel: true,
       },
     },
@@ -432,6 +435,7 @@ export const BASE_CHARACTER: CharacterData = {
         knockback: 500,
         isLow: false,
         isOverhead: false,
+        crouchBlockable: true,
         canCancel: true,
       },
     },

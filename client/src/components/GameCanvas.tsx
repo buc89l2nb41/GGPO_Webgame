@@ -39,8 +39,6 @@ import { BASE_CHARACTER } from '../game/data/characters/BaseCharacter';
 interface GameCanvasProps {
 
   showDebug?: boolean;
-  /** Local match against the computer */
-  vsCpu?: boolean;
   onGameStateChange?: (state: GameState) => void;
   keyBindings: StoredKeyBindings;
   peerConnection?: PeerConnection | null;
@@ -59,8 +57,6 @@ interface GameCanvasProps {
 
 export function GameCanvas({
   showDebug = false,
-  vsCpu = false,
-
   onGameStateChange,
 
   keyBindings,
@@ -110,7 +106,6 @@ export function GameCanvas({
   return (
 
     <LocalGameCanvas
-      vsCpu={vsCpu}
       showDebug={showDebug}
 
       keyBindings={keyBindings}
@@ -128,7 +123,6 @@ export function GameCanvas({
 
 
 interface LocalGameCanvasProps {
-  vsCpu: boolean;
   showDebug?: boolean;
 
   onGameStateChange?: (state: GameState) => void;
@@ -142,7 +136,6 @@ interface LocalGameCanvasProps {
 
 
 function LocalGameCanvas({
-  vsCpu,
   showDebug = false,
 
   onGameStateChange,
@@ -164,7 +157,7 @@ function LocalGameCanvas({
     onGameStateChange,
 
     pauseOnStart: false,
-    vsCpu,
+    vsCpu: true,
   });
 
 
@@ -180,7 +173,6 @@ function LocalGameCanvas({
       stats={game.stats}
 
       ggpoStats={null}
-      vsCpu={vsCpu}
       isMatchOver={game.gameState?.isMatchOver}
       isLoading={game.isLoading}
 
@@ -331,7 +323,6 @@ interface GameCanvasShellProps {
   keyBindings: StoredKeyBindings;
 
   isOnline?: boolean;
-  vsCpu?: boolean;
   isMatchOver?: boolean;
   syncStatus?: SyncHealthStatus;
 
@@ -366,7 +357,6 @@ function GameCanvasShell({
   keyBindings,
 
   isOnline = false,
-  vsCpu = false,
   isMatchOver = false,
   syncStatus,
 
@@ -478,25 +468,7 @@ function GameCanvasShell({
 
             commands={BASE_CHARACTER.commands}
 
-            players={
-
-              isTouch
-
-                ? []
-
-                : isOnline
-
-                  ? [{ label: '내 키', bindings: keyBindings.player1 }]
-
-                  : [
-
-                      { label: '1P', bindings: keyBindings.player1 },
-
-                      ...(vsCpu ? [] : [{ label: '2P', bindings: keyBindings.player2 }]),
-
-                    ]
-
-            }
+            bindings={isTouch ? null : keyBindings.player1}
 
             isOnline={isOnline}
 

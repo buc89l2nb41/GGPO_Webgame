@@ -49,6 +49,7 @@ EDGE_CUTOFF = 128  # edge pixels at least this opaque stay, the rest go
 
 # Folders where the character is off the ground on purpose: keep their vertical offset.
 AIRBORNE = {
+    "dash_run",  # strides leave the floor
     "jump",
     "jump_punch_light",
     "jump_punch_heavy",
@@ -56,11 +57,22 @@ AIRBORNE = {
     "jump_kick_heavy",
     "dropkick",
     "knockdown",
+    "backdash",
+    "jump_arc",
+    "air_punch_light",
+    "air_punch_heavy",
+    "air_kick_light",
+    "air_kick_heavy",
+    "down_and_up",
 }
 
 # Folders whose scale is set by hand, because matching by area does not fit the pose
 # (victory: the raised fist fills the image, so the body alone is smaller than STANDING_PX).
-FIXED_SCALE = {"crouch_sweep": 1.0, "victory": 1.3, "uppercut": 1.84, "rapid_kick": 1.03}
+FIXED_SCALE = {"victory": 1.3, "uppercut": 1.84, "rapid_kick": 1.03, "lowkick": 1.072}
+
+# Frames retouched in SpriteGen share one canvas: 166 dots tall, twice a standing pose (83 dots).
+SPRITEGEN = {"air_kick_heavy", "air_kick_light", "air_punch_heavy", "air_punch_light", "backdash", "crouch_down", "crouch_guard", "crouch_kick_light", "crouch_punch_heavy", "crouch_punch_light", "crouch_sweep", "dash_run", "down_and_up", "guard", "heavy_kick", "heavy_punch", "hurt_heavy", "hurt_light", "jump_arc", "light_punch", "victory", "walk_cycle"}
+FIXED_SCALE.update({folder: 2.0 for folder in SPRITEGEN})
 
 
 def used_files() -> list[str]:

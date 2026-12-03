@@ -89,6 +89,26 @@ const HUD_COLORS = {
   p2: '#ff8a7a',
 };
 
+/** Pixel art made by scripts/pixel_effects.py: 8 square cells in a row. Frames are sixtieths of a second. */
+const EFFECTS = {
+  light: { image: 'hit_light', frames: 16 },
+  heavy: { image: 'hit_heavy', frames: 20 },
+  guard: { image: 'guard', frames: 16 },
+};
+const EFFECT_CELLS = 8;
+/** Same size as the dots of the stage */
+const EFFECT_DOT = 4;
+
+const effectImages = new Map<string, HTMLImageElement>();
+function loadEffectImages(): void {
+  if (effectImages.size > 0 || typeof Image === 'undefined') return;
+  for (const { image: name } of Object.values(EFFECTS)) {
+    const image = new Image();
+    image.src = `/effects/${name}.png`;
+    effectImages.set(name, image);
+  }
+}
+
 const stageImages = new Map<string, HTMLImageElement>();
 function loadStageImages(): void {
   if (stageImages.size > 0 || typeof Image === 'undefined') return;
@@ -141,6 +161,7 @@ export class Renderer {
     
     this.ctx.imageSmoothingEnabled = false;
     loadStageImages();
+    loadEffectImages();
   }
 
   setConfig(config: Partial<RendererConfig>): void {
@@ -200,6 +221,7 @@ export class Renderer {
     this.renderStage();
     this.renderPlayers(renderState);
     this.renderProjectiles(renderState);
+    this.renderHitEffects(renderState);
 
     if (this.config.showHitboxes) {
       this.renderAllHitboxes(renderState);
@@ -639,6 +661,28 @@ export class Renderer {
       this.ctx.arc(x, y, 8, 0, Math.PI * 2);
       this.ctx.fill();
     });
+  }
+
+  private renderHitEffects(state: GameState): void {
+    for (const hit of state.hitEffects) {
+      this.drawEffect(hit.kind, hit.x, hit.y, state.frameNumber - hit.startFrame, hit.toRight);
+    }
+  }
+
+  private drawEffect(kind: keyof typeof EFFECTS, gameX: number, gameY: number, age: number, toRight: boolean): void {
+    const { image: name, frames } = EFFECTS[kind];
+    const image = effectImages.get(name);
+    if (!image?.complete || image.naturalWidth === 0 || age < 0 || age >= frames) return;
+
+    const cell = Math.floor((age / frames) * EFFECT_CELLS);
+    const dots = image.naturalHeight;
+    const size = dots * EFFECT_DOT;
+    this.ctx.save();
+    this.ctx.translate(Math.round(this.toScreenX(gameX)), Math.round(this.toScreenY(gameY)));
+    if (!toRight) this.ctx.scale(-1, 1);
+    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.drawImage(image, cell * dots, 0, dots, dots, -size / 2, -size / 2, size, size);
+    this.ctx.restore();
   }
 
   private renderHUD(state: GameState): void {

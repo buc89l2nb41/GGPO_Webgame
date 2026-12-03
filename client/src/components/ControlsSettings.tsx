@@ -9,7 +9,6 @@ import {
   isRemappableKey,
   loadKeyBindings,
   resetAllBindings,
-  resetPlayerBindings,
   saveKeyBindings,
   StoredKeyBindings,
 } from '../settings/keyBindings';
@@ -19,30 +18,22 @@ interface ControlsSettingsProps {
   onBack: () => void;
 }
 
-type ListeningTarget = {
-  player: 1 | 2;
-  action: BindingAction;
-} | null;
+type ListeningTarget = BindingAction | null;
 
-function PlayerBindingsPanel({
-  player,
+function BindingsPanel({
   bindings,
   listening,
   onStartListening,
 }: {
-  player: 1 | 2;
   bindings: KeyBindings;
   listening: ListeningTarget;
   onStartListening: (action: BindingAction) => void;
 }) {
-  const isPlayerListening = listening?.player === player;
-
   return (
-    <section className={`bindings-panel player-${player}`}>
-      <h3>Player {player}</h3>
+    <section className="bindings-panel">
       <div className="bindings-grid">
         {BINDING_ACTIONS.map((action) => {
-          const isListening = isPlayerListening && listening?.action === action;
+          const isListening = listening === action;
           const keyCode = bindings[action][0] ?? '';
 
           return (
@@ -89,16 +80,9 @@ export function ControlsSettings({ onBack }: ControlsSettingsProps) {
         return;
       }
 
-      const playerKey = listening.player === 1 ? 'player1' : 'player2';
-      const nextPlayerBindings = assignBindingKey(
-        bindings[playerKey],
-        listening.action,
-        event.code
-      );
-
       updateBindings({
         ...bindings,
-        [playerKey]: nextPlayerBindings,
+        player1: assignBindingKey(bindings.player1, listening, event.code),
       });
       setListening(null);
     };
@@ -107,12 +91,7 @@ export function ControlsSettings({ onBack }: ControlsSettingsProps) {
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [bindings, listening, updateBindings]);
 
-  const handleResetPlayer = (player: 1 | 2) => {
-    setListening(null);
-    updateBindings(resetPlayerBindings(player));
-  };
-
-  const handleResetAll = () => {
+  const handleReset = () => {
     setListening(null);
     updateBindings(resetAllBindings());
   };
@@ -126,29 +105,16 @@ export function ControlsSettings({ onBack }: ControlsSettingsProps) {
         </p>
 
         <div className="bindings-panels">
-          <PlayerBindingsPanel
-            player={1}
+          <BindingsPanel
             bindings={bindings.player1}
             listening={listening}
-            onStartListening={(action) => setListening({ player: 1, action })}
-          />
-          <PlayerBindingsPanel
-            player={2}
-            bindings={bindings.player2}
-            listening={listening}
-            onStartListening={(action) => setListening({ player: 2, action })}
+            onStartListening={setListening}
           />
         </div>
 
         <div className="controls-settings-actions">
-          <button type="button" className="menu-btn secondary" onClick={() => handleResetPlayer(1)}>
-            Reset Player 1
-          </button>
-          <button type="button" className="menu-btn secondary" onClick={() => handleResetPlayer(2)}>
-            Reset Player 2
-          </button>
-          <button type="button" className="menu-btn secondary" onClick={handleResetAll}>
-            Reset All
+          <button type="button" className="menu-btn secondary" onClick={handleReset}>
+            Reset
           </button>
           <button type="button" className="menu-btn primary" onClick={onBack}>
             Back
@@ -159,16 +125,10 @@ export function ControlsSettings({ onBack }: ControlsSettingsProps) {
   );
 }
 
-export function ControlsSummary({
-  player,
-  bindings,
-}: {
-  player: 1 | 2;
-  bindings: KeyBindings;
-}) {
+export function ControlsSummary({ bindings }: { bindings: KeyBindings }) {
   return (
     <div className="control-group">
-      <h3>Player {player}</h3>
+      <h3>KEYS</h3>
       <p>
         Move: {formatKeyCode(bindings.up[0])} {formatKeyCode(bindings.down[0])}{' '}
         {formatKeyCode(bindings.left[0])} {formatKeyCode(bindings.right[0])}

@@ -9,7 +9,7 @@ import { loadKeyBindings } from './settings/keyBindings';
 import './App.css';
 import './theme.css';
 
-type AppScreen = 'title' | 'cpu' | 'local' | 'lobby' | 'online' | 'controls';
+type AppScreen = 'title' | 'cpu' | 'lobby' | 'online' | 'controls';
 
 function App() {
   const [screen, setScreen] = useState<AppScreen>('title');
@@ -22,10 +22,6 @@ function App() {
 
   const handleCpuPlay = useCallback(() => {
     setScreen('cpu');
-  }, []);
-
-  const handleLocalPlay = useCallback(() => {
-    setScreen('local');
   }, []);
 
   const handleOnlinePlay = useCallback(() => {
@@ -126,9 +122,6 @@ function App() {
             <button className="menu-btn primary" onClick={handleCpuPlay}>
               VS CPU
             </button>
-            <button className="menu-btn local-play" onClick={handleLocalPlay}>
-              LOCAL PLAY
-            </button>
             <button className="menu-btn" onClick={handleOnlinePlay}>
               ONLINE PLAY
             </button>
@@ -141,8 +134,7 @@ function App() {
           </div>
 
           <div className="controls-preview">
-            <ControlsSummary player={1} bindings={keyBindings.player1} />
-            <ControlsSummary player={2} bindings={keyBindings.player2} />
+            <ControlsSummary bindings={keyBindings.player1} />
           </div>
 
           <p className="hint">Press ESC to pause | F5 to restart</p>
@@ -162,12 +154,11 @@ function App() {
         onBack={handleBack}
       />
     );
-  } else if (screen === 'cpu' || screen === 'local' || screen === 'online') {
+  } else if (screen === 'cpu' || screen === 'online') {
     content = (
       <div className="app">
         <GameCanvas 
           showDebug={showDebug}
-          vsCpu={screen === 'cpu'}
           keyBindings={keyBindings}
           peerConnection={screen === 'online' ? onlineConnection : null}
           localPlayerIndex={isHost ? 0 : 1}
@@ -193,7 +184,7 @@ function App() {
   }
 
   return (
-    <AspectRatioViewport layout={screen === 'cpu' || screen === 'local' || screen === 'online' ? 'game' : 'menu'}>
+    <AspectRatioViewport layout={screen === 'cpu' || screen === 'online' ? 'game' : 'menu'}>
       {content}
     </AspectRatioViewport>
   );

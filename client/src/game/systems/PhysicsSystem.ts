@@ -398,12 +398,13 @@ export function canGuardBlockAttack(
   defender: PlayerState,
   attackOverhead: boolean,
   attackLow: boolean,
+  crouchBlockable = false,
 ): boolean {
   const stance = resolveDefenderBlockStance(defender);
   if (!stance) return false;
   if (attackOverhead) return stance === 'stand';
   if (attackLow) return stance === 'crouch';
-  return stance === 'stand';
+  return stance === 'stand' || crouchBlockable;
 }
 
 export function isLightAttackState(state: CharacterState): boolean {
@@ -443,8 +444,16 @@ export function isKnockdownInvulnerableState(state: CharacterState): boolean {
   return state === CharacterState.KNOCKDOWN || state === CharacterState.GET_UP;
 }
 
+/** The uppercut cannot be hit from its first frame until it starts to fall */
+function isRisingUppercut(player: PlayerState): boolean {
+  return player.state === CharacterState.SPECIAL_2
+    && (player.stateFrame <= GAME_CONFIG.UPPERCUT_TAKEOFF_FRAME || player.velocity.y < 0);
+}
+
 export function isDefenderInvulnerable(defender: PlayerState): boolean {
-  return (defender.invincibleFrames ?? 0) > 0 || isKnockdownInvulnerableState(defender.state);
+  return (defender.invincibleFrames ?? 0) > 0
+    || isKnockdownInvulnerableState(defender.state)
+    || isRisingUppercut(defender);
 }
 
 export function boxesOverlap(a: Box, b: Box): boolean {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { FRAME_TIME_MS, MAX_FRAME_SKIP, GameLoopStats } from '../game/engine/GameLoop';
 import { Renderer } from '../game/engine/Renderer';
+import { HitSounds } from '../game/audio/hitSounds';
 import {
   createSyncedOnlineGameState,
   cloneGameState,
@@ -141,6 +142,7 @@ export function useOnlineGameCanvas({
       inputSystemRef.current = inputSystem;
       inputSystem.start();
 
+      const hitSounds = new HitSounds();
       renderer = new Renderer(canvas, {
         canvasWidth: GAME_WIDTH,
         canvasHeight: GAME_HEIGHT,
@@ -335,6 +337,7 @@ export function useOnlineGameCanvas({
         const renderStart = performance.now();
         const renderState = gameStateRef.current ?? initialState;
         renderer.render(renderState);
+        hitSounds.update(renderState);
         loopStats.renderTime = performance.now() - renderStart;
 
         setStats({ ...loopStats });
