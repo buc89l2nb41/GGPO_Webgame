@@ -318,6 +318,26 @@ const ANIMATION_CONFIG: Record<string, {
       CharacterState.SPECIAL_2,
     ],
   },
+  rapid_kick: {
+    folder: 'rapid_kick',
+    frameCount: 7,
+    frameDuration: 1,
+    loop: false,
+    // One entry per game frame: guard, knee up, then a kick (4) and knee back (2) six times
+    frameIndices: [
+      0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+      2, 2, 2, 2, 3, 3,
+      4, 4, 4, 4, 3, 3,
+      5, 5, 5, 5, 3, 3,
+      6, 6, 6, 6, 1, 1,
+      4, 4, 4, 4, 3, 3,
+      5, 5, 5, 5, 5,
+      1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    ],
+    states: [
+      CharacterState.SPECIAL_3,
+    ],
+  },
   hurt_light: {
     folder: 'hurt_light',
     frameCount: 1,

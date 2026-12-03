@@ -99,6 +99,18 @@ export function matchesUppercut(history: RelativeDirection[]): boolean {
   return down > 0 && seq.slice(0, down).includes('F');
 }
 
+/** Quarter-circle back (214): ↓ ↙ ←, with ← as the last direction held (↙ optional). */
+export function matchesQuarterCircleBack(history: RelativeDirection[]): boolean {
+  const seq = compressHistory(history).filter((dir) => dir !== 'N');
+  if (seq.pop() !== 'B') {
+    return false;
+  }
+  if (seq[seq.length - 1] === 'DB') {
+    seq.pop();
+  }
+  return seq[seq.length - 1] === 'D';
+}
+
 /** Looser 236 for special cancels — ↓ then → is enough (↘ optional). */
 export function matchesHadoukenLenient(history: RelativeDirection[]): boolean {
   if (matchesHadouken(history)) {

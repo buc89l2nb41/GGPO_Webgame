@@ -33,6 +33,8 @@ export enum CharacterState {
   SPECIAL_1 = 'SPECIAL_1',
   /** Rising uppercut */
   SPECIAL_2 = 'SPECIAL_2',
+  /** Rapid kicks on one leg */
+  SPECIAL_3 = 'SPECIAL_3',
   HIT_STUN = 'HIT_STUN',
   HIT_STUN_LIGHT = 'HIT_STUN_LIGHT',
   HIT_STUN_HEAVY = 'HIT_STUN_HEAVY',
@@ -226,6 +228,9 @@ export const GAME_CONFIG = {
   UPPERCUT_INVINCIBLE_FRAMES: 6,
   /** Upward speed given to a grounded opponent hit by the uppercut */
   UPPERCUT_LAUNCH_VELOCITY: -1300,
+  /** Rapid kicks: one kick every this many frames, and how many of them the leg is out */
+  RAPID_KICK_INTERVAL: 6,
+  RAPID_KICK_HIT_FRAMES: 4,
   HYPER_DOWN_UP_WINDOW: 14,
   // All long jumps use the same vertical force (apex = character height × 1.08)
   JUMP_FORCE_FULL: -2579,

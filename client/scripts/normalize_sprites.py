@@ -60,7 +60,7 @@ AIRBORNE = {
 
 # Folders whose scale is set by hand, because matching by area does not fit the pose
 # (victory: the raised fist fills the image, so the body alone is smaller than STANDING_PX).
-FIXED_SCALE = {"crouch_sweep": 1.0, "victory": 1.3, "uppercut": 1.84}
+FIXED_SCALE = {"crouch_sweep": 1.0, "victory": 1.3, "uppercut": 1.84, "rapid_kick": 1.03}
 
 
 def used_files() -> list[str]:

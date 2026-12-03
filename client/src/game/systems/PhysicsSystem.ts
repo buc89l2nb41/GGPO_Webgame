@@ -373,6 +373,7 @@ export function isAttackingState(state: CharacterState): boolean {
     CharacterState.JUMP_HEAVY_KICK,
     CharacterState.SPECIAL_1,
     CharacterState.SPECIAL_2,
+    CharacterState.SPECIAL_3,
   ].includes(state);
 }
 

@@ -37,6 +37,7 @@ import {
   pushDirectionHistory,
   matchesHadouken,
   matchesSpecialCancelMotion,
+  matchesQuarterCircleBack,
   matchesUppercut,
   hasAttackButtonPressed,
 } from '../systems/motionInput';
@@ -60,6 +61,8 @@ const ATTACK_DATA: Record<string, { startup: number; active: number; recovery: n
   [CharacterState.JUMP_HEAVY_KICK]: { startup: 6, active: 5, recovery: 12, damage: 55, hitstun: 18, blockstun: 12 },
   [CharacterState.SPECIAL_1]: { startup: 8, active: 15, recovery: 17, damage: 70, hitstun: 14, blockstun: 12 },
   [CharacterState.SPECIAL_2]: { startup: 5, active: 10, recovery: 32, damage: 110, hitstun: 20, blockstun: 14 },
+  // Damage is per kick (6 kicks)
+  [CharacterState.SPECIAL_3]: { startup: 11, active: 35, recovery: 13, damage: 18, hitstun: 14, blockstun: 10 },
 };
 
 export function gameUpdate(state: GameState, inputs: [InputState, InputState]): GameState {
@@ -1059,6 +1062,9 @@ function trySpecialMove(player: PlayerState, justPressed: InputState, _frameNumb
   if (hasPunchPressed(justPressed) && matchesUppercut(player.directionHistory)) {
     return startUppercut(player);
   }
+  if (hasKickPressed(justPressed) && matchesQuarterCircleBack(player.directionHistory)) {
+    return startRapidKicks(player);
+  }
   if (!matchesHadouken(player.directionHistory)) {
     return false;
   }
@@ -1075,6 +1081,9 @@ function trySpecialMoveCancel(player: PlayerState, justPressed: InputState): boo
   if (hasPunchPressed(justPressed) && matchesUppercut(player.directionHistory)) {
     return startUppercut(player);
   }
+  if (hasKickPressed(justPressed) && matchesQuarterCircleBack(player.directionHistory)) {
+    return startRapidKicks(player);
+  }
   const crouching = isCrouchingState(player.state) || player.input.down;
   if (!matchesSpecialCancelMotion(player.directionHistory, { implyCrouchDown: crouching })) {
     return false;
@@ -1084,6 +1093,26 @@ function trySpecialMoveCancel(player: PlayerState, justPressed: InputState): boo
 
 function hasPunchPressed(input: InputState): boolean {
   return input.lightPunch || input.heavyPunch;
+}
+
+function hasKickPressed(input: InputState): boolean {
+  return input.lightKick || input.heavyKick;
+}
+
+function startRapidKicks(player: PlayerState): boolean {
+  player.state = CharacterState.SPECIAL_3;
+  player.stateFrame = 0;
+  player.attackHitLanded = false;
+  player.attackHitsLanded = 0;
+  player.directionHistory = [];
+  player.velocity = { x: 0, y: 0 };
+  return true;
+}
+
+/** Which of the rapid kicks is out on this frame (0 = first). */
+function getRapidKickIndex(stateFrame: number): number {
+  const { startup } = ATTACK_DATA[CharacterState.SPECIAL_3];
+  return Math.floor((stateFrame - startup) / GAME_CONFIG.RAPID_KICK_INTERVAL);
 }
 
 function startUppercut(player: PlayerState): boolean {
@@ -1292,6 +1321,10 @@ function canAttackStillConnect(attacker: PlayerState): boolean {
   if (attacker.state === CharacterState.SPECIAL_1) {
     return attacker.attackHitsLanded < GAME_CONFIG.DROPKICK_HIT_COUNT;
   }
+  if (attacker.state === CharacterState.SPECIAL_3) {
+    // attackHitsLanded holds the number of the last kick that connected, so each kick hits once
+    return getRapidKickIndex(attacker.stateFrame) >= attacker.attackHitsLanded;
+  }
   return !attacker.attackHitLanded;
 }
 
@@ -1321,6 +1354,12 @@ function recordAttackConnect(attacker: PlayerState): Pick<PlayerState, 'attackHi
       attackHitLanded: nextHits >= GAME_CONFIG.DROPKICK_HIT_COUNT,
     };
   }
+  if (attacker.state === CharacterState.SPECIAL_3) {
+    return {
+      attackHitsLanded: getRapidKickIndex(attacker.stateFrame) + 1,
+      attackHitLanded: true,
+    };
+  }
   return {
     attackHitsLanded: 1,
     attackHitLanded: true,
@@ -1335,6 +1374,11 @@ function shouldCheckHitOnFrame(attacker: PlayerState, attackData: { startup: num
       attackData.active,
       attacker.attackHitsLanded,
     );
+  }
+
+  if (attacker.state === CharacterState.SPECIAL_3) {
+    const kickFrame = (attacker.stateFrame - attackData.startup) % GAME_CONFIG.RAPID_KICK_INTERVAL;
+    return kickFrame < GAME_CONFIG.RAPID_KICK_HIT_FRAMES;
   }
 
   const hitOnAnyActiveFrame =
@@ -1390,7 +1434,7 @@ function getHitReactionState(
     }
     return CharacterState.HIT_STUN_LIGHT;
   }
-  if (isLightAttackState(attackerState)) {
+  if (isLightAttackState(attackerState) || attackerState === CharacterState.SPECIAL_3) {
     return CharacterState.HIT_STUN_LIGHT;
   }
   if (isHeavyAttackState(attackerState)) {
