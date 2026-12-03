@@ -30,7 +30,6 @@ export interface GGPOCallbacks {
   onSaveState: (frame: number) => void;
   onLoadState: (frame: number) => void;
   onRollback: (fromFrame: number, toFrame: number) => void;
-  onSyncError?: (frame: number, localChecksum: number, remoteChecksum: number) => void;
 }
 
 const DEFAULT_CONFIG: GGPOConfig = {
@@ -201,22 +200,8 @@ export class GGPOSession {
     return this.currentFrame;
   }
 
-  getSyncFrame(): number {
-    return this.syncFrame;
-  }
-
-  getSessionState(): GGPOSessionState {
-    return this.sessionState;
-  }
-
   getStats(): GGPOStats {
     return { ...this.stats };
-  }
-
-  setInputDelay(delay: number): void {
-    this.config.inputDelay = Math.max(0, Math.min(10, delay));
-    this.inputBuffer.setInputDelay(delay);
-    this.stats.inputDelay = delay;
   }
 
   setPing(ping: number): void {
@@ -256,29 +241,7 @@ export class GGPOSession {
     };
   }
 
-  isWaitingForInput(): boolean {
-    const unconfirmedFrames = this.currentFrame - this.inputBuffer.getLastConfirmedFrame();
-    return unconfirmedFrames >= this.config.maxPredictionFrames;
-  }
-
   getFrameAdvantage(): number {
     return this.currentFrame - this.inputBuffer.getLastConfirmedFrame();
   }
-}
-
-export function createOfflineSession(
-  advanceFrame: (state: GameState, inputs: [InputState, InputState]) => GameState
-): GGPOSession {
-  const callbacks: GGPOCallbacks = {
-    onAdvanceFrame: advanceFrame,
-    onSaveState: () => {},
-    onLoadState: () => {},
-    onRollback: () => {},
-  };
-  
-  return new GGPOSession(callbacks, {
-    inputDelay: 0,
-    maxRollbackFrames: 0,
-    maxPredictionFrames: 0,
-  });
 }

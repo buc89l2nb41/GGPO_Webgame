@@ -164,10 +164,6 @@ export class Renderer {
     loadEffectImages();
   }
 
-  setConfig(config: Partial<RendererConfig>): void {
-    this.config = { ...this.config, ...config };
-  }
-
   setSpriteData(data: SpriteData): void {
     this.spriteData = data;
   }
@@ -371,11 +367,11 @@ export class Renderer {
     }
 
     state.players.forEach((player, index) => {
-      this.renderPlayer(player, index, state);
+      this.renderPlayer(player, index);
     });
   }
 
-  private renderPlayer(player: PlayerState, index: number, _state: GameState): void {
+  private renderPlayer(player: PlayerState, index: number): void {
     const x = this.toScreenX(player.position.x);
     const y = this.toScreenY(player.position.y);
     
@@ -589,7 +585,7 @@ export class Renderer {
       );
 
       // Hurtbox (blue) - per-state body box from character data
-      const hurtBox = getHurtbox(BASE_CHARACTER, player.state, player.position);
+      const hurtBox = getHurtbox(BASE_CHARACTER, player);
       this.ctx.fillStyle = 'rgba(0, 100, 255, 0.25)';
       this.ctx.fillRect(
         this.toScreenX(hurtBox.x),
@@ -932,14 +928,5 @@ export class Renderer {
     lines.forEach((line, i) => {
       this.ctx.fillText(line, 20, this.canvas.height - 150 + i * 18);
     });
-  }
-
-  resize(width: number, height: number): void {
-    this.config.canvasWidth = width;
-    this.config.canvasHeight = height;
-    this.canvas.width = width;
-    this.canvas.height = height;
-    this.scaleX = width / GAME_CONFIG.VIEWPORT_WIDTH;
-    this.scaleY = height / GAME_CONFIG.VIEWPORT_HEIGHT;
   }
 }

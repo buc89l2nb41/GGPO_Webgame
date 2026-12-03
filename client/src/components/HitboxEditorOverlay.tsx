@@ -158,7 +158,7 @@ export function HitboxEditorOverlay({
       boxData,
       player.position,
       facingRight,
-      boxKind === 'hitbox',
+      boxKind !== 'pushbox',
     );
   }, [boxData, boxKind, facingRight, player.position]);
 
@@ -198,7 +198,7 @@ export function HitboxEditorOverlay({
       box,
       player.position,
       facingRight,
-      boxKind === 'hitbox',
+      boxKind !== 'pushbox',
     );
     applyBoxData(data);
   }, [applyBoxData, boxKind, facingRight, player.position]);

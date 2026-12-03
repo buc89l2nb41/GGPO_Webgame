@@ -1,7 +1,5 @@
 import { ReactNode, useEffect, useRef } from 'react';
 import './AspectRatioViewport.css';
-
-export const VIEWPORT_ASPECT_RATIO = 16 / 9;
 export const GAME_WIDTH = 1280;
 export const GAME_HEIGHT = 720;
 

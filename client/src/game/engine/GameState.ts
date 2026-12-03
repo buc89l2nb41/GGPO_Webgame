@@ -484,10 +484,6 @@ export function serializeGameState(state: GameState): string {
   return JSON.stringify(state);
 }
 
-export function deserializeGameState(data: string): GameState {
-  return JSON.parse(data) as GameState;
-}
-
 export function computeGameStateChecksum(state: GameState): number {
   const serialized = serializeGameState(state);
   let hash = 0;

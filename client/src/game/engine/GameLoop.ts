@@ -166,37 +166,4 @@ export class GameLoop {
   setOnStateChange(callback: (state: GameState) => void): void {
     this.onStateChange = callback;
   }
-
-  simulateFrame(inputs: [InputState, InputState]): GameState {
-    this.state = this.updateFn(this.state, inputs);
-    return this.state;
-  }
-
-  rollbackTo(state: GameState): void {
-    this.state = cloneGameState(state);
-  }
-
-  resimulate(savedState: GameState, inputHistory: Array<[InputState, InputState]>): GameState {
-    let state = cloneGameState(savedState);
-    
-    for (const inputs of inputHistory) {
-      state = this.updateFn(state, inputs);
-    }
-    
-    this.state = state;
-    return state;
-  }
-}
-
-export function createDefaultInputProvider(): InputProvider {
-  return () => ({
-    up: false,
-    down: false,
-    left: false,
-    right: false,
-    lightPunch: false,
-    heavyPunch: false,
-    lightKick: false,
-    heavyKick: false,
-  });
 }

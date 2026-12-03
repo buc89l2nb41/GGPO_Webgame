@@ -16,7 +16,6 @@ import {
   cloneGameState,
   createInitialPlayerState,
   isRoundIntroActive,
-  Projectile,
 } from './GameState';
 import { getVerticalJumpVelocity, getHorizontalJumpSpeed, getBackDashVerticalVelocity, getDropkickVerticalVelocity, getDropkickHorizontalSpeed } from './jumpPhysics';
 import { 
@@ -238,7 +237,7 @@ function updatePlayerState(
         }
 
         const bufferedPress = getBufferedAttackJustPressed(newPlayer, justPressed, frameNumber);
-        if (tryGroundedAttack(newPlayer, bufferedPress, newPlayer.input.down, frameNumber)) {
+        if (tryGroundedAttack(newPlayer, bufferedPress, newPlayer.input.down)) {
           consumeAttackBuffer(newPlayer, bufferedPress);
           return newPlayer;
         }
@@ -305,7 +304,7 @@ function updatePlayerState(
 
       {
         const bufferedPress = getBufferedAttackJustPressed(newPlayer, justPressed, frameNumber);
-        if (tryGroundedAttack(newPlayer, bufferedPress, false, frameNumber)) {
+        if (tryGroundedAttack(newPlayer, bufferedPress, false)) {
           consumeAttackBuffer(newPlayer, bufferedPress);
           return newPlayer;
         }
@@ -346,7 +345,7 @@ function updatePlayerState(
 
       {
         const bufferedPress = getBufferedAttackJustPressed(newPlayer, justPressed, frameNumber);
-        if (tryGroundedAttack(newPlayer, bufferedPress, false, frameNumber)) {
+        if (tryGroundedAttack(newPlayer, bufferedPress, false)) {
           consumeAttackBuffer(newPlayer, bufferedPress);
           newPlayer.velocity.x = 0;
           return newPlayer;
@@ -384,7 +383,7 @@ function updatePlayerState(
 
       {
         const bufferedPress = getBufferedAttackJustPressed(newPlayer, justPressed, frameNumber);
-        if (tryGroundedAttack(newPlayer, bufferedPress, true, frameNumber)) {
+        if (tryGroundedAttack(newPlayer, bufferedPress, true)) {
           consumeAttackBuffer(newPlayer, bufferedPress);
           return newPlayer;
         }
@@ -421,7 +420,7 @@ function updatePlayerState(
       }
 
       if (newPlayer.stateFrame >= GAME_CONFIG.JUMP_STARTUP_FRAMES) {
-        applyJumpTakeoff(newPlayer, player.input);
+        applyJumpTakeoff(newPlayer);
         newPlayer.stateFrame = 0;
       }
       break;
@@ -783,7 +782,7 @@ function tryJumpInLink(
 
   const bufferedPress = getJumpLinkBufferedPress(player, justPressed, frameNumber);
   if (!hasAttackButtonPressed(bufferedPress)) return false;
-  if (!tryGroundedAttack(player, bufferedPress, player.input.down, frameNumber)) {
+  if (!tryGroundedAttack(player, bufferedPress, player.input.down)) {
     return false;
   }
 
@@ -1001,7 +1000,7 @@ function resolveAirJumpKind(player: PlayerState): AirJumpKind {
   return 'normal';
 }
 
-function applyJumpTakeoff(player: PlayerState, _input: InputState): void {
+function applyJumpTakeoff(player: PlayerState): void {
   const airJumpKind = resolveAirJumpKind(player);
   player.airJumpKind = airJumpKind;
   player.isGrounded = false;
@@ -1018,7 +1017,7 @@ function applyJumpTakeoff(player: PlayerState, _input: InputState): void {
       ? 'backward'
       : 'neutral';
 
-  player.velocity.y = getVerticalJumpVelocity(airJumpKind, jumpDirection);
+  player.velocity.y = getVerticalJumpVelocity(airJumpKind);
 
   if (jumpDirection === 'forward') {
     const speed = getHorizontalJumpSpeed(airJumpKind, 'forward');
@@ -1052,15 +1051,14 @@ function tryGroundedAttack(
   player: PlayerState,
   justPressed: InputState,
   isCrouching: boolean,
-  frameNumber: number,
 ): boolean {
-  if (trySpecialMove(player, justPressed, frameNumber)) {
+  if (trySpecialMove(player, justPressed)) {
     return true;
   }
   return tryAttack(player, justPressed, isCrouching);
 }
 
-function trySpecialMove(player: PlayerState, justPressed: InputState, _frameNumber: number): boolean {
+function trySpecialMove(player: PlayerState, justPressed: InputState): boolean {
   if (!hasAttackButtonPressed(justPressed)) {
     return false;
   }
@@ -1714,7 +1712,7 @@ function processHits(state: GameState): GameState {
     );
     if (!hitbox) continue;
 
-    const hurtbox = getHurtbox(BASE_CHARACTER, defender.state, defender.position);
+    const hurtbox = getHurtbox(BASE_CHARACTER, defender);
     if (!hurtbox) continue;
     if (!isHeldByRapidKicks(attacker, defender)) {
       if (isDefenderInvulnerable(defender)) continue;
@@ -2125,22 +2123,4 @@ function startNextRound(state: GameState): GameState {
   newState.hitEffects = [];
   newState.players = [createInitialPlayerState(0), createInitialPlayerState(1)];
   return newState;
-}
-
-export function createProjectile(
-  owner: number,
-  position: { x: number; y: number },
-  velocity: { x: number; y: number },
-  nextProjectileId: number
-): Projectile {
-  return {
-    id: nextProjectileId,
-    owner,
-    position: { ...position },
-    velocity: { ...velocity },
-    active: true,
-    hitbox: { x: -1500, y: -1500, width: 3000, height: 3000 },
-    damage: 60,
-    lifetime: 180,
-  };
 }

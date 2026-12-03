@@ -1053,22 +1053,6 @@ export class PeerConnection {
 
 
 
-  getLocalId(): string | null {
-
-    return this.localId;
-
-  }
-
-
-
-  getRemoteId(): string | null {
-
-    return this.remoteSocketId;
-
-  }
-
-
-
   getRoomId(): string | null {
 
     return this.roomId;

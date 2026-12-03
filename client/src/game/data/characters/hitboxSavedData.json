@@ -3,211 +3,211 @@
   "hurtboxes": {
     "IDLE": {
       "offset": {
-        "x": -7863,
+        "x": -9800,
         "y": -38400
       },
-      "width": 15508,
+      "width": 19600,
       "height": 38400
     },
     "WALK_FORWARD": {
       "offset": {
-        "x": -9600,
+        "x": -10400,
         "y": -38400
       },
-      "width": 19200,
+      "width": 20400,
       "height": 38400
     },
     "WALK_BACKWARD": {
       "offset": {
-        "x": -9600,
+        "x": -10400,
         "y": -38400
       },
-      "width": 19200,
+      "width": 20400,
       "height": 38400
     },
     "CROUCH": {
       "offset": {
-        "x": -9600,
-        "y": -23040
+        "x": -9800,
+        "y": -26600
       },
-      "width": 19200,
-      "height": 23040
+      "width": 19600,
+      "height": 26600
     },
     "JUMP_START": {
       "offset": {
         "x": -9600,
-        "y": -34622
+        "y": -29200
       },
-      "width": 19804,
-      "height": 34622
+      "width": 21000,
+      "height": 29200
     },
     "JUMP_UP": {
       "offset": {
-        "x": -9600,
-        "y": -34925
+        "x": -10000,
+        "y": -41000
       },
-      "width": 20862,
-      "height": 34925
+      "width": 20400,
+      "height": 39000
     },
     "JUMP_FORWARD": {
       "offset": {
-        "x": -9600,
-        "y": -34849
+        "x": -10000,
+        "y": -40800
       },
-      "width": 21013,
-      "height": 34849
+      "width": 20400,
+      "height": 36800
     },
     "JUMP_BACKWARD": {
       "offset": {
-        "x": -9600,
-        "y": -35076
+        "x": -10000,
+        "y": -40800
       },
-      "width": 21164,
-      "height": 35076
+      "width": 20400,
+      "height": 36800
     },
     "DASH_BACKWARD": {
       "offset": {
-        "x": -10733,
-        "y": -35907
+        "x": -13000,
+        "y": -37000
       },
-      "width": 21013,
-      "height": 35907
+      "width": 23400,
+      "height": 37000
     },
     "JUMP_FALL": {
       "offset": {
-        "x": -9600,
-        "y": -38400
+        "x": -10000,
+        "y": -40800
       },
-      "width": 19956,
-      "height": 30392
+      "width": 20400,
+      "height": 36800
     },
     "JUMP_LIGHT_PUNCH": {
       "offset": {
-        "x": -9600,
-        "y": -38400
+        "x": -8000,
+        "y": -35400
       },
-      "width": 18369,
-      "height": 25783
+      "width": 21000,
+      "height": 28900
     },
     "JUMP_HEAVY_PUNCH": {
       "offset": {
-        "x": -9902,
-        "y": -32885
+        "x": -12800,
+        "y": -36600
       },
-      "width": 19653,
-      "height": 22762
+      "width": 22400,
+      "height": 29100
     },
     "JUMP_LIGHT_KICK": {
       "offset": {
-        "x": -12560,
-        "y": -29600
+        "x": -12800,
+        "y": -32000
       },
-      "width": 22000,
-      "height": 28000
+      "width": 25600,
+      "height": 29000
     },
     "JUMP_HEAVY_KICK": {
       "offset": {
-        "x": -10800,
-        "y": -32000
+        "x": -12800,
+        "y": -33000
       },
-      "width": 21600,
-      "height": 27600
+      "width": 25800,
+      "height": 28000
     },
     "LANDING": {
       "offset": {
         "x": -9600,
-        "y": -35000
+        "y": -29200
       },
-      "width": 20635,
-      "height": 35000
+      "width": 21000,
+      "height": 29200
     },
     "STAND_GUARD": {
       "offset": {
-        "x": -9600,
-        "y": -35227
+        "x": -12800,
+        "y": -35700
       },
-      "width": 17992,
-      "height": 35227
+      "width": 23200,
+      "height": 35700
     },
     "CROUCH_GUARD": {
       "offset": {
-        "x": -9600,
-        "y": -23040
+        "x": -12800,
+        "y": -26600
       },
-      "width": 19200,
-      "height": 23040
+      "width": 23200,
+      "height": 26600
     },
     "STAND_LIGHT_PUNCH": {
       "offset": {
-        "x": -10431,
-        "y": -35454
+        "x": -13400,
+        "y": -38200
       },
-      "width": 20031,
-      "height": 35454
+      "width": 23400,
+      "height": 38200
     },
     "STAND_HEAVY_PUNCH": {
       "offset": {
-        "x": -9751,
-        "y": -35454
+        "x": -11500,
+        "y": -37800
       },
-      "width": 19351,
-      "height": 35454
+      "width": 21100,
+      "height": 37800
     },
     "STAND_LIGHT_KICK": {
       "offset": {
         "x": -9600,
-        "y": -38400
+        "y": -38800
       },
-      "width": 19200,
-      "height": 38400
+      "width": 21200,
+      "height": 38800
     },
     "STAND_HEAVY_KICK": {
       "offset": {
-        "x": -9600,
-        "y": -38400
+        "x": -16500,
+        "y": -36800
       },
-      "width": 19200,
-      "height": 38400
+      "width": 26100,
+      "height": 36800
     },
     "CROUCH_LIGHT_PUNCH": {
       "offset": {
-        "x": -9600,
-        "y": -20396
+        "x": -9400,
+        "y": -26600
       },
-      "width": 19502,
-      "height": 20396
+      "width": 20200,
+      "height": 26600
     },
     "CROUCH_HEAVY_PUNCH": {
       "offset": {
-        "x": -7862,
-        "y": -20244
+        "x": -8000,
+        "y": -34000
       },
-      "width": 16858,
-      "height": 20244
+      "width": 20000,
+      "height": 34000
     },
     "CROUCH_LIGHT_KICK": {
       "offset": {
-        "x": -11413,
-        "y": -20168
+        "x": -10000,
+        "y": -26600
       },
-      "width": 21089,
-      "height": 19942
+      "width": 22800,
+      "height": 26600
     },
     "CROUCH_HEAVY_KICK": {
       "offset": {
-        "x": -9600,
-        "y": -20094
+        "x": -11800,
+        "y": -21400
       },
-      "width": 24000,
-      "height": 20094
+      "width": 26200,
+      "height": 21400
     },
     "SPECIAL_1": {
       "offset": {
-        "x": -21764,
-        "y": -38400
+        "x": -24000,
+        "y": -44000
       },
-      "width": 32195,
-      "height": 13770
+      "width": 36000,
+      "height": 19000
     },
     "HIT_STUN": {
       "offset": {
@@ -219,27 +219,27 @@
     },
     "HIT_STUN_LIGHT": {
       "offset": {
-        "x": -8165,
-        "y": -36436
+        "x": -15200,
+        "y": -36800
       },
-      "width": 17765,
-      "height": 36436
+      "width": 24800,
+      "height": 36800
     },
     "HIT_STUN_HEAVY": {
       "offset": {
-        "x": -9600,
-        "y": -38400
+        "x": -14000,
+        "y": -35200
       },
-      "width": 19200,
-      "height": 38400
+      "width": 23800,
+      "height": 35200
     },
     "BLOCK_STUN": {
       "offset": {
-        "x": -9600,
-        "y": -35378
+        "x": -12800,
+        "y": -35700
       },
-      "width": 18596,
-      "height": 35378
+      "width": 23200,
+      "height": 35700
     },
     "KNOCKDOWN": {
       "offset": {
@@ -256,6 +256,14 @@
       },
       "width": 20258,
       "height": 24725
+    },
+    "DASH_FORWARD": {
+      "offset": {
+        "x": -13000,
+        "y": -36000
+      },
+      "width": 25000,
+      "height": 36000
     }
   },
   "hitboxes": {
@@ -294,10 +302,10 @@
     "STAND_LIGHT_PUNCH": {
       "offset": {
         "x": 3000,
-        "y": -30000
+        "y": -33500
       },
       "width": 13680,
-      "height": 4813
+      "height": 6700
     },
     "STAND_HEAVY_PUNCH": {
       "offset": {

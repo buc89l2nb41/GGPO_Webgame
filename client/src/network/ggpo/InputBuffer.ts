@@ -141,39 +141,8 @@ export class InputBuffer {
     return pending;
   }
 
-  hasPendingInputs(): boolean {
-    return this.pendingInputs.length > 0;
-  }
-
   getLastConfirmedFrame(): number {
     return this.lastConfirmedFrame;
-  }
-
-  getLastPredictedFrame(): number {
-    return this.lastPredictedFrame;
-  }
-
-  isFrameConfirmed(frame: number): boolean {
-    const remote = this.remoteInputs.get(frame);
-    return remote !== undefined && remote.confirmed;
-  }
-
-  getFirstUnconfirmedFrame(): number {
-    for (let frame = 0; frame <= this.lastPredictedFrame; frame++) {
-      const remote = this.remoteInputs.get(frame);
-      if (!remote || !remote.confirmed) {
-        return frame;
-      }
-    }
-    return this.lastPredictedFrame + 1;
-  }
-
-  setInputDelay(delay: number): void {
-    this.config.inputDelay = Math.max(0, Math.min(10, delay));
-  }
-
-  getInputDelay(): number {
-    return this.config.inputDelay;
   }
 
   private cleanupOldInputs(): void {
@@ -198,13 +167,5 @@ export class InputBuffer {
     this.pendingInputs = [];
     this.lastConfirmedFrame = -1;
     this.lastPredictedFrame = -1;
-  }
-
-  getStats(): { localCount: number; remoteCount: number; pendingCount: number } {
-    return {
-      localCount: this.localInputs.size,
-      remoteCount: this.remoteInputs.size,
-      pendingCount: this.pendingInputs.length,
-    };
   }
 }

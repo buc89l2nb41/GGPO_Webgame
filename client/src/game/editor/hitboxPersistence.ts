@@ -57,18 +57,3 @@ export function downloadHitboxDataFile(): void {
   anchor.click();
   URL.revokeObjectURL(url);
 }
-
-export async function reloadHitboxDataFromServer(): Promise<{ ok: boolean; message: string }> {
-  try {
-    const response = await fetch('/api/hitbox-editor/load');
-    if (!response.ok) {
-      return { ok: false, message: `Load failed (${response.status})` };
-    }
-
-    const data = await response.json() as SavedHitboxFile;
-    applySavedHitboxData(data);
-    return { ok: true, message: 'Reloaded from hitboxSavedData.json' };
-  } catch {
-    return { ok: false, message: 'Could not reload from dev server.' };
-  }
-}

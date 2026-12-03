@@ -2,7 +2,7 @@
  * Base Character Data - Frame data and hitbox definitions
  */
 
-import { CharacterState, Box } from '../../engine/GameState';
+import { CharacterState, Box, PlayerState } from '../../engine/GameState';
 import {
   resolveHurtboxData,
   resolveHitboxData,
@@ -22,8 +22,6 @@ export interface FrameData {
   /** Neither low nor overhead, and can be guarded while crouching too */
   crouchBlockable?: boolean;
   canCancel: boolean;
-  /** Gatling targets on hit confirm (SF-style). Omit = any light chains. [] = none. */
-  chainTargets?: CharacterState[];
 }
 
 export interface HitboxData {
@@ -185,6 +183,15 @@ export const BASE_CHARACTER: CharacterData = {
       hurtbox: DEFAULT_HURTBOX,
     },
 
+    [CharacterState.DASH_FORWARD]: {
+      duration: -1,
+      canMove: false,
+      canAttack: true,
+      canBlock: false,
+      canJump: false,
+      hurtbox: DEFAULT_HURTBOX,
+    },
+    
     [CharacterState.DASH_BACKWARD]: {
       duration: -1,
       canMove: false,
@@ -462,6 +469,7 @@ export const BASE_CHARACTER: CharacterData = {
         knockback: 150,
         isLow: false,
         isOverhead: false,
+        crouchBlockable: true,
         canCancel: true,
       },
     },
@@ -488,6 +496,7 @@ export const BASE_CHARACTER: CharacterData = {
         knockback: 350,
         isLow: false,
         isOverhead: false,
+        crouchBlockable: true,
         canCancel: true,
       },
     },
@@ -704,12 +713,24 @@ export function getHitbox(character: CharacterData, state: CharacterState, frame
   };
 }
 
-export function getHurtbox(character: CharacterData, state: CharacterState, position: { x: number; y: number }): Box {
-  const stateData = character.states[state];
-  const hurtbox = resolveHurtboxData(state, stateData?.hurtbox || DEFAULT_HURTBOX);
-  
+/** Moves that end in a crouch: from this frame on the body is as low as a crouching one */
+const BACK_TO_CROUCH_FRAME: Partial<Record<CharacterState, number>> = {
+  [CharacterState.CROUCH_HEAVY_PUNCH]: 17,
+  [CharacterState.CROUCH_HEAVY_KICK]: 32,
+  [CharacterState.SPECIAL_1]: 23,
+};
+
+export function getHurtbox(
+  character: CharacterData,
+  player: Pick<PlayerState, 'state' | 'stateFrame' | 'facingRight' | 'position'>,
+): Box {
+  const { facingRight, position } = player;
+  const crouched = player.stateFrame >= (BACK_TO_CROUCH_FRAME[player.state] ?? Infinity);
+  const state = crouched ? CharacterState.CROUCH : player.state;
+  const hurtbox = resolveHurtboxData(state, character.states[state]?.hurtbox || DEFAULT_HURTBOX);
+
   return {
-    x: position.x + hurtbox.offset.x,
+    x: position.x + (facingRight ? hurtbox.offset.x : -hurtbox.offset.x - hurtbox.width),
     y: position.y + hurtbox.offset.y,
     width: hurtbox.width,
     height: hurtbox.height,

@@ -2,13 +2,6 @@ import { SyncAckMessage, SyncCheckMessage } from './syncMessages';
 
 export type SyncHealthStatus = 'synced' | 'unstable' | 'recovering' | 'failed';
 
-export interface SyncHealthSnapshot {
-  status: SyncHealthStatus;
-  message: string;
-  frameAdvantage: number;
-  recoveryAttempt: number;
-}
-
 const WARMUP_FRAMES = 180;
 const UNSTABLE_AFTER_MS = 400;
 const RECOVER_AFTER_MS = 1200;
@@ -65,15 +58,6 @@ export class SyncHealthMonitor {
     const reason = this.failureReason;
     this.failureReason = null;
     return reason;
-  }
-
-  getSnapshot(frameAdvantage: number): SyncHealthSnapshot {
-    return {
-      status: this.status,
-      message: this.message,
-      frameAdvantage,
-      recoveryAttempt: this.recoveryAttempt,
-    };
   }
 
   tick(params: {

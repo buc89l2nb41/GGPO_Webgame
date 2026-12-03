@@ -506,12 +506,6 @@ export class SpriteLoader {
   private deferredLoaded = false;
   private deferredLoadPromise: Promise<void> | null = null;
 
-  async loadAll(onProgress?: SpriteLoadProgressCallback): Promise<SpriteData> {
-    const data = await this.loadEssentials(onProgress);
-    await this.loadDeferred();
-    return data;
-  }
-
   /** Core sprites needed before gameplay can start */
   async loadEssentials(onProgress?: SpriteLoadProgressCallback): Promise<SpriteData> {
     if (this.spriteData && this.essentialsLoaded) {
@@ -716,18 +710,6 @@ export class SpriteLoader {
     this.loading.set(path, promise);
     return promise;
   }
-
-  getSpriteData(): SpriteData | null {
-    return this.spriteData;
-  }
-
-  isLoaded(): boolean {
-    return this.essentialsLoaded;
-  }
-
-  isFullyLoaded(): boolean {
-    return this.essentialsLoaded && this.deferredLoaded;
-  }
 }
 
 export function getJumpArcFrameIndex(player: PlayerState): number {
@@ -739,7 +721,7 @@ export function getJumpArcFrameIndex(player: PlayerState): number {
   }
 
   const speed = Math.min(1, Math.abs(player.velocity.y) / Math.abs(GAME_CONFIG.JUMP_FORCE_FULL));
-  // The falling hurtbox ends at the knees, so the legs stay bent on the way down
+  // The legs stay bent on the way down
   const stretched = player.state === CharacterState.JUMP_FALL ? 2 : 1;
   return stretched + Math.round((1 - speed) * (tucked - stretched));
 }

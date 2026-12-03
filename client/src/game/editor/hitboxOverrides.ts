@@ -100,9 +100,9 @@ export function boxDataToWorldBox(
   data: BoxData,
   position: { x: number; y: number },
   facingRight: boolean,
-  isHitbox: boolean,
+  mirrored: boolean,
 ): { x: number; y: number; width: number; height: number } {
-  const offsetX = isHitbox && !facingRight
+  const offsetX = mirrored && !facingRight
     ? -data.offset.x - data.width
     : data.offset.x;
 
@@ -118,9 +118,9 @@ export function worldBoxToBoxData(
   box: { x: number; y: number; width: number; height: number },
   position: { x: number; y: number },
   facingRight: boolean,
-  isHitbox: boolean,
+  mirrored: boolean,
 ): BoxData {
-  const offsetX = isHitbox && !facingRight
+  const offsetX = mirrored && !facingRight
     ? -(box.x - position.x) - box.width
     : box.x - position.x;
 

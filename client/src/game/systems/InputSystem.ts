@@ -135,21 +135,6 @@ export class InputSystem {
     this.player1Bindings = player1;
     this.player2Bindings = player2;
   }
-
-  getBindings(): { player1: KeyBindings; player2: KeyBindings } {
-    return {
-      player1: this.player1Bindings,
-      player2: this.player2Bindings,
-    };
-  }
-
-  isAnyKeyPressed(): boolean {
-    return this.keysPressed.size > 0;
-  }
-
-  clearInput(): void {
-    this.keysPressed.clear();
-  }
 }
 
 export function encodeInput(input: InputState): number {

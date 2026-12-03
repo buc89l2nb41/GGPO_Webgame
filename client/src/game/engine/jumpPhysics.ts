@@ -14,24 +14,6 @@ const JUMP_TRAVEL_RATIO: Record<AirJumpKind, number> = {
   hyper_hop: GAME_CONFIG.JUMP_TRAVEL_RATIO_HYPER_HOP,
 };
 
-function simulateApexHeight(initialVy: number): number {
-  let vy = initialVy;
-  let y = 0;
-  let minY = 0;
-
-  for (let frame = 0; frame < 300; frame++) {
-    y += vy;
-    minY = Math.min(minY, y);
-    const gravity = vy < 0 ? GAME_CONFIG.GRAVITY_RISE : GAME_CONFIG.GRAVITY_FALL;
-    vy += gravity;
-    if (y >= 0 && vy > 0) {
-      break;
-    }
-  }
-
-  return -minY;
-}
-
 function simulateAirtime(initialVy: number): number {
   let vy = initialVy;
   let y = 0;
@@ -61,7 +43,7 @@ const HOP_FORCE = getHopVerticalForce();
  * - All long jumps (normal, hyper_jump) use JUMP_FORCE_FULL regardless of direction.
  * - All hops (hop, hyper_hop) use HOP_FORCE (half height).
  */
-export function getVerticalJumpVelocity(kind: AirJumpKind, _direction: JumpDirection): number {
+export function getVerticalJumpVelocity(kind: AirJumpKind): number {
   if (kind === 'hop' || kind === 'hyper_hop') {
     return HOP_FORCE;
   }
@@ -80,7 +62,7 @@ function buildHorizontalSpeeds(): Record<AirJumpKind, Record<JumpDirection, numb
 
     for (const direction of directions) {
       if (direction === 'neutral') continue;
-      const verticalVelocity = getVerticalJumpVelocity(kind, direction);
+      const verticalVelocity = getVerticalJumpVelocity(kind);
       const airtime = simulateAirtime(verticalVelocity);
       speeds[kind][direction] = Math.round(targetDistance / airtime);
     }
@@ -100,16 +82,8 @@ export function getHorizontalJumpSpeed(kind: AirJumpKind, direction: JumpDirecti
 
 /** Backdash uses hop tuning with reduced apex (height ∝ vy²). */
 export function getBackDashVerticalVelocity(): number {
-  const hopVy = getVerticalJumpVelocity('hop', 'backward');
+  const hopVy = getVerticalJumpVelocity('hop');
   return Math.round(hopVy * Math.sqrt(GAME_CONFIG.BACKDASH_JUMP_HEIGHT_RATIO));
-}
-
-export function getFullJumpApexHeight(): number {
-  return simulateApexHeight(GAME_CONFIG.JUMP_FORCE_FULL);
-}
-
-export function getShortHopApexHeight(): number {
-  return simulateApexHeight(HOP_FORCE);
 }
 
 /** Low arc for dropkick (SPECIAL_1). */

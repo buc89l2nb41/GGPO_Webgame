@@ -68,7 +68,7 @@ AIRBORNE = {
 
 # Folders whose scale is set by hand, because matching by area does not fit the pose
 # (victory: the raised fist fills the image, so the body alone is smaller than STANDING_PX).
-FIXED_SCALE = {"victory": 1.3, "uppercut": 1.84, "rapid_kick": 1.03, "lowkick": 1.072}
+FIXED_SCALE = {"victory": 1.3, "uppercut": 1.84, "rapid_kick": 1.03, "lowkick": 1.072, "dropkick": 1.1565}
 
 # Frames retouched in SpriteGen share one canvas: 166 dots tall, twice a standing pose (83 dots).
 SPRITEGEN = {"air_kick_heavy", "air_kick_light", "air_punch_heavy", "air_punch_light", "backdash", "crouch_down", "crouch_guard", "crouch_kick_light", "crouch_punch_heavy", "crouch_punch_light", "crouch_sweep", "dash_run", "down_and_up", "guard", "heavy_kick", "heavy_punch", "hurt_heavy", "hurt_light", "jump_arc", "light_punch", "victory", "walk_cycle"}
@@ -137,7 +137,7 @@ def folder_factors(used: list[str]) -> dict[str, float]:
     for rel in used:
         image = drop_specks(Image.open(ORIGINALS / rel).convert("RGBA"))
         areas[rel.split("/")[0]].append(mask(image).histogram()[255] / image.height**2)
-    reference = statistics.median(areas["walk"])
+    reference = statistics.median(areas["walk_cycle"]) * FIXED_SCALE["walk_cycle"] ** 2
     factors = {}
     for folder, values in areas.items():
         factor = (reference / statistics.median(values)) ** 0.5
