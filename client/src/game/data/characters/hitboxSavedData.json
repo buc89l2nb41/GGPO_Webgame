@@ -195,10 +195,10 @@
     },
     "CROUCH_HEAVY_KICK": {
       "offset": {
-        "x": -16777,
+        "x": -9600,
         "y": -20094
       },
-      "width": 26377,
+      "width": 24000,
       "height": 20094
     },
     "SPECIAL_1": {
@@ -349,11 +349,11 @@
     },
     "CROUCH_HEAVY_KICK": {
       "offset": {
-        "x": 4435,
-        "y": -12228
+        "x": 4400,
+        "y": -8800
       },
-      "width": 19490,
-      "height": 12217
+      "width": 18320,
+      "height": 8800
     },
     "SPECIAL_1": {
       "offset": {

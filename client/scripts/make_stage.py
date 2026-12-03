@@ -1,281 +1,303 @@
-"""Draw the harbor stage as low-resolution pixel-art layers.
+"""Draw the hillside-alley stage: old houses, a stone wall and a lot of greenery.
 
-Each layer is drawn at 1/4 of the 1280x720 game canvas (320x180 per screen),
-so one art pixel is 4 screen pixels, close to the character sprites' pixel size.
-The renderer scales the layers 4x without smoothing and scrolls each at its own
-speed for parallax. A layer with scroll factor f is 320 + 160 * f pixels wide
-(the stage is 1.5 screens wide, so the camera travels half a screen).
+An original place, painted per pixel at 1/4 of the 1280x720 canvas (one art pixel =
+4 screen pixels, about the fighters' pixel size).
 
-Colour plan, measured against the character sprite:
-  - The fighter is mostly saturated yellow/orange (hue 35-55, saturation ~1.0),
-    dark brown and green, with dark outlines.
-  - So the background is the opposite side of the wheel and quiet: hazy blue-grey
-    and slate (hue ~195-215, low saturation), mid to light values. That keeps the
-    fighter readable in front of it.
-  - Warm accents (weathered wood, rust, a few small flags and lamps) reuse the
-    fighter's brown/orange hues at low saturation, so the two still belong together.
-  - Detail sits at the left and right ends and in the sky; the band where the
-    fighters stand stays calm. Far layers get lighter and flatter (haze).
-  - Light comes from the upper left, as on the sprite.
+The ground is a real perspective plane. It starts at the foot of the buildings
+(WALL_BASE), runs under the fighters' feet (FEET) and on to the bottom of the screen,
+so they stand *in* the street and not on its edge. Anything at screen row y moves with
+    scale(y) = (y - EYE) / (FEET - EYE)
+which is 1.0 at the feet. The renderer scrolls the floor row by row with that value.
 
-Run from the client folder:  python scripts/make_stage.py
+Every material is a short colour ramp picked by a light value, which keeps the palette
+small. Run from the client folder:  python scripts/make_stage.py
 """
 
 from __future__ import annotations
 
-import math
-import random
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "stage"
-W, H = 320, 180
-CAMERA_RANGE = 160
-HORIZON = 104
-GROUND = 162  # GAME_CONFIG.GROUND_Y is 90% of the stage height
-
-# Scroll factors; keep in sync with STAGE_LAYERS in Renderer.ts
-FACTORS = {"sky": 0.0, "far": 0.25, "mid": 0.6, "floor": 1.0}
-
-# Sky, top to horizon: hazy blue into a pale warm haze
-SKY = ["#7f9fb6", "#8eabbf", "#9db7c7", "#adc2cd", "#bccbd0", "#cad2cf", "#d6d6cb"]
-CLOUD_LIGHT = "#eae6d9"
-CLOUD = "#d3d6d2"
-CLOUD_SHADE = "#aebcc4"
-
-# Far: low-contrast hills and town, slightly bluer than the sky
-HILL_FAR = "#9fb2bc"
-HILL = "#8fa3ae"
-TOWN = "#8399a5"
-TOWN_LIGHT = "#a4b4bb"
-TOWN_WARM = "#b89f8c"
-SEA = ["#7d98a6", "#728e9d", "#688594", "#5f7c8b"]
-SEA_GLINT = "#b4c6cc"
-
-# Mid: slate metal, weathered brick, outlines
-OUTLINE = "#2c2a33"
-SLATE_LIGHT = "#7a8b97"
-SLATE = "#62727f"
-SLATE_DARK = "#4c5964"
-BRICK_LIGHT = "#9a6e5c"
-BRICK = "#83584a"
-BRICK_DARK = "#6a463d"
-RUST = "#9c6a46"
-POST = "#5a4a42"
-POST_LIGHT = "#76625a"
-WATER_EDGE = "#4f6b79"
-FLAG_COLOURS = ["#c9873f", "#5f8f9a", "#b5624b", "#d8b25a"]
-
-# Floor: weathered pier planks, warm grey-brown
-PLANK_TOP = "#a08670"
-PLANKS = ["#8a705c", "#7d6552", "#715b4a", "#654f41"]
-SEAM = "#3d302b"
-PLANK_HIGHLIGHT = "#ad957f"
+W, H, CX = 520, 180, 260  # keep W, WALL_BASE, EYE, FEET in sync with Renderer.ts
+EYE, WALL_BASE, FEET = 70, 128, 162
+YY, XX = np.mgrid[0:H, 0:W]
+RNG = np.random.default_rng(12)
 
 
-def layer_width(name: str) -> int:
-    return W + round(CAMERA_RANGE * FACTORS[name])
+def ramp(*colours: str) -> np.ndarray:
+    return np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in colours], dtype=np.uint8)
 
 
-def banded(draw: ImageDraw.ImageDraw, width: int, y0: int, y1: int, colours: list[str]) -> None:
-    """Fill rows with flat colour bands (close values, so no dithering needed)."""
-    band = (y1 - y0) / len(colours)
-    for i, colour in enumerate(colours):
-        draw.rectangle((0, round(y0 + i * band), width, round(y0 + (i + 1) * band)), fill=colour)
+INK = ramp("#1f1d2b")[0]
+LEAF = ramp("#16262e", "#1d3a3a", "#285045", "#3b6a50", "#5b875a", "#8aa868")
+LEAF_FAR = ramp("#4d7076", "#5b7f80", "#6e918a", "#86a596", "#a1b9a3")
+BRICK = ramp("#34242f", "#4b313a", "#633f42", "#7a504c", "#906459", "#a67c6b")
+STONE = ramp("#2b2d3a", "#3f424f", "#565a64", "#6e7177", "#888888", "#a3a097")
+PLASTER = ramp("#4a4650", "#69636a", "#857d7d", "#9f958d", "#b5aa9b", "#c8bda9")
+WOOD = ramp("#271d24", "#3b2a2c", "#533a34", "#6d4d3f", "#87634c")
+TILE = ramp("#1f2331", "#2d3443", "#3e4757", "#536070", "#6d7c89")
+DOOR = ramp("#1f2f3b", "#2b4552", "#3a5c68", "#4f7780", "#6d949a")
+GLASS = ramp("#232b3a", "#35465a", "#54697b", "#8799a0")
+PAVE = ramp("#3a3640", "#544e54", "#6e6664", "#877d75", "#9d9284", "#b3a894")
+CLOTH = ramp("#5b3b3c", "#80504a", "#a66c59", "#c99a7a")
+SKY = ramp("#8fb3c4", "#a3c2cb", "#b9d0d0", "#cfdcd2", "#e3e5d3")
 
 
-def cloud(draw: ImageDraw.ImageDraw, x: int, y: int, scale: float) -> None:
-    """Puffy cloud: flat bottom, light from the upper left."""
-    puffs = [(0, 6, 14), (10, 0, 16), (24, 3, 14), (34, 8, 10), (-8, 10, 9)]
-    for dx, dy, r in puffs:
-        r = round(r * scale)
-        cx, cy = x + round(dx * scale), y + round(dy * scale)
-        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=CLOUD_SHADE)
-    for dx, dy, r in puffs:
-        r = round(r * scale)
-        cx, cy = x + round(dx * scale) - 1, y + round(dy * scale) - 2
-        draw.ellipse((cx - r + 1, cy - r, cx + r - 2, cy + r - 3), fill=CLOUD)
-    for dx, dy, r in puffs[:3]:
-        r = round(r * scale * 0.6)
-        cx, cy = x + round(dx * scale) - 3, y + round(dy * scale) - 4
-        draw.ellipse((cx - r, cy - r, cx + r, cy + r - 2), fill=CLOUD_LIGHT)
+def noise(sigma: float) -> np.ndarray:
+    n = ndimage.gaussian_filter(RNG.random((H, W)), sigma, mode="wrap")
+    return (n - n.min()) / (n.max() - n.min())
 
 
-def sky() -> Image.Image:
-    image = Image.new("RGB", (layer_width("sky"), H), SKY[-1])
-    draw = ImageDraw.Draw(image)
-    banded(draw, image.width, 0, HORIZON, SKY)
-    # Clouds kept high so the fighters' heads do not sit on them
-    cloud(draw, 40, 24, 1.0)
-    cloud(draw, 196, 16, 1.2)
-    cloud(draw, 284, 36, 0.7)
-    return image
+FINE, SOFT, BROAD = noise(0.7), noise(4), noise(13)
 
 
-def far() -> Image.Image:
-    width = layer_width("far")
-    image = Image.new("RGBA", (width, H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    rng = random.Random(3)
+class Layer:
+    def __init__(self) -> None:
+        self.px = np.zeros((H, W, 4), dtype=np.uint8)
 
-    # Two ridges of hills, the further one lighter
-    for colour, base, amp, step in ((HILL_FAR, HORIZON - 14, 7, 0.045), (HILL, HORIZON - 6, 6, 0.07)):
-        points = [(0, HORIZON)]
-        for x in range(0, width + 4, 4):
-            y = base - round(amp * (0.6 * math.sin(x * step) + 0.4 * math.sin(x * step * 2.3 + 1)))
-            points.append((x, y))
-        points.append((width, HORIZON))
-        draw.polygon(points, fill=colour)
+    def paint(self, mask: np.ndarray, colours: np.ndarray, value) -> None:
+        index = np.clip(np.broadcast_to(value, (H, W)) * len(colours), 0, len(colours) - 1).astype(int)
+        self.px[mask, :3] = colours[index][mask]
+        self.px[mask, 3] = 255
 
-    # Small hillside town on the right
-    x = width - 120
-    while x < width - 10:
-        w, h = rng.randint(5, 9), rng.randint(5, 12)
-        draw.rectangle((x, HORIZON - h, x + w, HORIZON), fill=TOWN)
-        draw.line((x, HORIZON - h, x + w, HORIZON - h), fill=TOWN_LIGHT)
-        draw.polygon([(x - 1, HORIZON - h), (x + w // 2, HORIZON - h - 3), (x + w + 1, HORIZON - h)], fill=TOWN_WARM)
-        x += w + rng.randint(1, 4)
-    # Lighthouse on the left headland
-    draw.rectangle((30, HORIZON - 26, 33, HORIZON - 4), fill=TOWN_LIGHT)
-    draw.rectangle((30, HORIZON - 20, 33, HORIZON - 17), fill=TOWN_WARM)
-    draw.rectangle((29, HORIZON - 29, 34, HORIZON - 26), fill=TOWN)
+    def outline(self, mask: np.ndarray) -> None:
+        self.paint(mask & ~ndimage.binary_erosion(mask), INK[None], 0)
 
-    # Sea down to the pier
-    sea_rows = GROUND - HORIZON
-    for i, colour in enumerate(SEA):
-        draw.rectangle((0, HORIZON + i * sea_rows // len(SEA), width, HORIZON + (i + 1) * sea_rows // len(SEA)), fill=colour)
-    # Soft ripples: light ones near the horizon, darker ones closer in
-    for _ in range(36):
-        gx = rng.randrange(width)
-        gy = rng.randrange(HORIZON + 2, GROUND - 4)
-        near_horizon = gy < HORIZON + 18
-        length = rng.randint(2, 5) if near_horizon else rng.randint(4, 9)
-        draw.line((gx, gy, gx + length, gy), fill=SEA_GLINT if near_horizon else SEA[0])
-
-    # A distant cargo ship on the horizon
-    sx = 150
-    draw.polygon([(sx, HORIZON - 2), (sx + 46, HORIZON - 2), (sx + 42, HORIZON + 3), (sx + 4, HORIZON + 3)], fill=TOWN)
-    draw.rectangle((sx + 30, HORIZON - 8, sx + 38, HORIZON - 2), fill=TOWN)
-    for k, colour in enumerate(("#a88e7c", "#8fa1aa", "#9b8576")):
-        draw.rectangle((sx + 6 + k * 8, HORIZON - 5, sx + 12 + k * 8, HORIZON - 2), fill=colour)
-    return image
+    def save(self, name: str) -> None:
+        Image.fromarray(self.px).save(OUT / f"{name}.png", optimize=True)
 
 
-def outlined_rect(draw: ImageDraw.ImageDraw, box, fill, light, dark) -> None:
-    x0, y0, x1, y1 = box
-    draw.rectangle(box, fill=fill, outline=OUTLINE)
-    draw.line((x0 + 1, y0 + 1, x1 - 1, y0 + 1), fill=light)
-    draw.line((x0 + 1, y0 + 1, x0 + 1, y1 - 1), fill=light)
-    draw.line((x1 - 1, y0 + 2, x1 - 1, y1 - 1), fill=dark)
-    draw.line((x0 + 2, y1 - 1, x1 - 1, y1 - 1), fill=dark)
+def box(x0, y0, x1, y1) -> np.ndarray:
+    return (XX >= x0) & (XX < x1) & (YY >= y0) & (YY < y1)
 
 
-def mid() -> Image.Image:
-    width = layer_width("mid")
-    image = Image.new("RGBA", (width, H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
+def poly(*points) -> np.ndarray:
+    image = Image.new("1", (W, H))
+    ImageDraw.Draw(image).polygon(points, fill=1)
+    return np.array(image)
 
-    # Left: brick warehouse with a slate roof and a big sliding door
-    draw.polygon([(-2, 84), (40, 74), (84, 84)], fill=SLATE_DARK, outline=OUTLINE)
-    draw.line((0, 84, 40, 75), fill=SLATE_LIGHT)
-    outlined_rect(draw, (-2, 84, 82, GROUND), BRICK, BRICK_LIGHT, BRICK_DARK)
-    for y in range(88, GROUND - 1, 4):
-        offset = 0 if (y // 4) % 2 else 4
-        draw.line((0, y, 80, y), fill=BRICK_DARK)
-        for x in range(offset, 80, 8):
-            draw.point((x, y + 1), fill=BRICK_DARK)
-            draw.point((x, y + 2), fill=BRICK_DARK)
-    outlined_rect(draw, (24, 110, 60, GROUND), SLATE, SLATE_LIGHT, SLATE_DARK)
-    for x in range(28, 58, 4):
-        draw.line((x, 112, x, GROUND - 2), fill=SLATE_DARK)
-    outlined_rect(draw, (8, 94, 18, 102), "#c9b48a", "#e2d2a8", "#a18b66")
-    outlined_rect(draw, (66, 94, 76, 102), "#c9b48a", "#e2d2a8", "#a18b66")
-    # Sign board
-    outlined_rect(draw, (22, 86, 62, 92), RUST, "#b78258", "#7c5236")
 
-    # A short string of warm flags along the roof edge, above the fighters' heads
+def foliage(layer: Layer, cx, cy, rx, ry, colours=LEAF, light=0.0, size=6, count=None) -> None:
+    """A leafy mass made of many round tufts, each lit from the upper left."""
+    count = count or max(6, int(rx * ry / (size * 2.6)))
+    angle = RNG.random(count) * 2 * np.pi
+    radius = np.sqrt(RNG.random(count))
+    tufts = sorted(zip(cy + np.sin(angle) * radius * ry, cx + np.cos(angle) * radius * rx), key=lambda t: -t[0])
+    for ty, tx in tufts:
+        r = size * RNG.uniform(0.7, 1.25)
+        dx, dy = (XX - tx) / r, (YY - ty) / (r * 0.8)
+        # Ragged, leaf-like border
+        edge = 1 + 0.28 * np.sin(np.arctan2(dy, dx) * 7 + tx) + (FINE - 0.5) * 0.7
+        d = np.hypot(dx, dy)
+        mask = d < edge
+        height = (ty - cy) / max(ry, 1)
+        value = 0.42 + light - 0.16 * height - 0.2 * dx - 0.26 * dy + (FINE - 0.5) * 0.55
+        value = np.where(d > edge - 0.2, value - 0.2, value)
+        layer.paint(mask, colours, value)
+
+
+def bricks(shade):
+    row = YY // 4
+    x = XX + (row % 2) * 5
+    tone = RNG.random((H, W))[row, (x // 10) % W]
+    joint = (YY % 4 == 3) | (x % 10 == 9)
+    return 0.46 + tone * 0.22 + shade + (YY % 4 == 0) * 0.06 - joint * 0.2
+
+
+def rubble(cell: float, seed: int, shade):
+    """Irregular stones: nearest-point cells with a dark gap and a lit upper-left edge."""
+    rng = np.random.default_rng(seed)
+    gx, gy = np.meshgrid(np.arange(0, W + cell, cell), np.arange(0, H + cell, cell * 0.75))
+    points = np.stack([gy.ravel(), gx.ravel()], 1) + rng.uniform(-cell * 0.3, cell * 0.3, (gx.size, 2))
+    from scipy.spatial import cKDTree
+
+    dist, idx = cKDTree(points).query(np.stack([YY.ravel(), XX.ravel()], 1), k=2)
+    gap = (dist[:, 1] - dist[:, 0]).reshape(H, W)
+    near = idx[:, 0]
+    lit = ((points[near, 0] - YY.ravel()) + (points[near, 1] - XX.ravel())).reshape(H, W) / cell
+    tone = rng.random(len(points))[near].reshape(H, W)
+    return 0.46 + tone * 0.2 + lit * 0.18 + shade + (FINE - 0.5) * 0.12 - (gap < 1.3) * 0.36
+
+
+def tiled_roof(layer: Layer, x0, y0, x1, y1, flare=4) -> None:
+    mask = poly((x0 + flare * 2, y0), (x1 - flare * 2, y0), (x1, y1), (x0, y1))
+    column = np.abs(((XX - x0) % 6) - 2.5) / 2.5
+    layer.paint(mask, TILE, 0.68 - column * 0.4 - ((YY - y0) % 5 == 4) * 0.2 + (SOFT - 0.5) * 0.2)
+    layer.outline(mask)
+    layer.paint(box(x0 + flare * 2 - 2, y0 - 2, x1 - flare * 2 + 2, y0 + 1), TILE, 0.75)
+    layer.paint(box(x0, y1, x1, y1 + 2) & ((XX - x0) % 6 < 4), TILE, 0.85)
+
+
+def window(layer: Layer, x0, y0, x1, y1) -> None:
+    layer.paint(box(x0 - 3, y0 - 3, x1 + 3, y1 + 3), WOOD, 0.6)
+    layer.outline(box(x0 - 3, y0 - 3, x1 + 3, y1 + 3))
+    glare = ((XX + YY) % 34 < 7) * 0.3
+    layer.paint(box(x0, y0, x1, y1), GLASS, 0.25 + (y1 - YY) / (y1 - y0) * 0.3 + glare)
+    layer.paint(box(x0, y0, x1, y1) & (((XX - x0) % 7 == 6) | (YY == (y0 + y1) // 2)), INK[None], 0)
+    layer.paint(box(x0 - 5, y1 + 3, x1 + 5, y1 + 6), STONE, 0.75)
+
+
+def pot(layer: Layer, x, y, r=6) -> None:
+    mask = poly((x - r, y - r * 1.5), (x + r, y - r * 1.5), (x + r - 2, y), (x - r + 2, y))
+    layer.paint(mask, CLOTH, 0.55 - (XX - x) / r * 0.3)
+    layer.outline(mask)
+    foliage(layer, x, y - r * 2.4, r, r, size=3.5, light=0.1, count=9)
+
+
+def sky() -> None:
+    layer = Layer()
+    cloud = ndimage.gaussian_filter(RNG.random((H, W)), (5, 17), mode="wrap")
+    cloud = (cloud - cloud.mean()) / cloud.std()
+    layer.paint(np.ones((H, W), bool), SKY, YY / 110 + (cloud > 0.7) * 0.22 + (cloud > 1.3) * 0.2)
+    layer.save("sky")
+
+
+def far() -> None:
+    """Hazy hillside packed with little houses and trees."""
+    layer = Layer()
+    ridge = 34 + 9 * np.sin(XX / 47) + 5 * np.sin(XX / 19 + 1)
+    layer.paint(YY > ridge, LEAF_FAR, 0.45 + (SOFT - 0.5) * 0.7)
+    roofs = [ramp("#7b8f9b", "#91a3aa"), ramp("#a98f87", "#bda59a"), ramp("#6f8f92", "#88a5a4")]
+    walls = ramp("#a7b0ad", "#bdc3ba", "#d0d2c5")
+    for y in range(44, 100, 10):
+        for x in range(int(RNG.integers(0, 14)), W, 22):
+            x += int(RNG.integers(-5, 6))
+            w, h = int(RNG.integers(11, 18)), int(RNG.integers(7, 11))
+            if RNG.random() < 0.72:
+                layer.paint(box(x, y, x + w, y + h), walls, 0.8 - (XX - x) / w * 0.5)
+                layer.paint(poly((x - 2, y), (x + 3, y - 5), (x + w - 3, y - 5), (x + w + 1, y)), roofs[int(RNG.integers(3))], 0.2 + (YY < y - 2))
+                layer.paint(box(x + 3, y + 3, x + 6, y + 6) | box(x + w - 6, y + 3, x + w - 3, y + 6), LEAF_FAR, 0.1)
+            else:
+                foliage(layer, x + 6, y + 2, 8, 6, LEAF_FAR, size=4, count=9)
+    layer.save("far")
+
+
+def street() -> None:
+    layer = Layer()
+    # Garden on the terrace behind the stone wall
+    layer.paint(poly((318, 110), (322, 60), (312, 20), (318, 18), (328, 52), (342, 14), (347, 16), (333, 66), (334, 110)), WOOD, 0.5 - (XX - 326) / 30 + (FINE - 0.5) * 0.5)
+    foliage(layer, 200, 78, 44, 18, light=-0.12, size=8)
+    foliage(layer, 306, 80, 40, 16, light=-0.12, size=8)
+    foliage(layer, 335, 14, 62, 19, light=0.02, size=9)
+    foliage(layer, 186, 60, 20, 14, light=0.0, size=7)
+
+    # Stone terrace wall with steps climbing into the garden
+    occlusion = -np.clip((YY - 116) / 12, 0, 1) * 0.2
+    wall = box(160, 88, 360, WALL_BASE)
+    layer.paint(wall, STONE, rubble(11, 4, occlusion - 0.04))
+    layer.paint(box(160, 85, 360, 90), STONE, 0.78 - (XX % 19 == 0) * 0.4 + (FINE - 0.5) * 0.2)
+    layer.paint(box(160, 90, 360, 92), STONE, 0.1)
+    layer.paint(box(232, 82, 290, WALL_BASE), LEAF, 0.06)
     for i in range(9):
-        fx = 2 + i * 9
-        fy = 80 - round(i * 0.9) if i < 5 else 76 + round((i - 4) * 0.9)
-        draw.polygon([(fx, fy), (fx + 5, fy), (fx + 2, fy + 5)], fill=FLAG_COLOURS[i % len(FLAG_COLOURS)], outline=OUTLINE)
+        top, inset = WALL_BASE - (i + 1) * 5, i * 1.2
+        tread = box(234 + inset, top, 288 - inset, top + 2)
+        layer.paint(box(234 + inset, top, 288 - inset, top + 5), STONE, 0.34 - i * 0.012 + (FINE - 0.5) * 0.15)
+        layer.paint(tread, STONE, 0.74 - i * 0.03 + (FINE - 0.5) * 0.2)
+    for x in (228, 288):
+        pillar = box(x, 78, x + 8, WALL_BASE)
+        layer.paint(pillar, STONE, 0.66 - (XX - x) / 16 - (YY % 12 == 0) * 0.25 + (FINE - 0.5) * 0.2 + occlusion)
+        layer.outline(pillar)
 
-    # Pier edge: low timber rail along the water, kept low behind the fighters
-    rail_top = GROUND - 12
-    draw.line((82, rail_top, width, rail_top), fill=OUTLINE)
-    draw.line((82, rail_top + 1, width, rail_top + 1), fill=POST_LIGHT)
-    draw.line((82, rail_top + 2, width, rail_top + 2), fill=POST)
-    for x in range(88, width, 22):
-        outlined_rect(draw, (x, rail_top - 3, x + 4, GROUND), POST, POST_LIGHT, OUTLINE)
-    draw.rectangle((82, GROUND - 3, width, GROUND), fill=WATER_EDGE)
+    # Left: brick house
+    house = box(0, 0, 166, WALL_BASE)
+    layer.paint(house, BRICK, bricks((BROAD - 0.5) * 0.25 + occlusion - 0.04))
+    layer.paint(box(0, 20, 168, 25), STONE, 0.72 - (YY - 20) * 0.09)
+    layer.paint(box(0, 25, 166, 28), BRICK, 0.1)
+    layer.paint(box(0, 114, 167, WALL_BASE), STONE, rubble(13, 8, occlusion))
+    layer.paint(box(165, 0, 167, WALL_BASE), INK[None], 0)
+    for x in (22, 118):
+        window(layer, x, 0, x + 28, 12)
+    window(layer, 114, 50, 146, 80)
+    door = box(60, 44, 94, WALL_BASE)
+    layer.paint(box(56, 40, 98, WALL_BASE), WOOD, 0.5)
+    layer.paint(door, DOOR, 0.6 - ((XX - 60) % 8 == 7) * 0.3 + (SOFT - 0.5) * 0.3 + occlusion)
+    layer.paint(box(66, 52, 88, 72), GLASS, 0.45 + ((XX + YY) % 22 < 5) * 0.3)
+    layer.outline(box(66, 52, 88, 72))
+    layer.outline(box(56, 40, 98, WALL_BASE))
+    layer.paint(box(86, 88, 89, 92), CLOTH, 0.9)
+    awning = poly((52, 30), (102, 30), (108, 43), (46, 43))
+    layer.paint(awning, CLOTH, np.where((XX // 7) % 2, 0.88, 0.42) - (YY - 30) / 60)
+    layer.outline(awning)
+    layer.paint(box(54, 44, 101, 50), BRICK, 0.08)
 
-    # Lamp post with a warm lamp, next to the warehouse
-    lx = 98
-    draw.rectangle((lx, 106, lx + 2, GROUND), fill=OUTLINE)
-    draw.rectangle((lx - 3, 101, lx + 5, 106), fill=OUTLINE)
-    draw.rectangle((lx - 2, 102, lx + 4, 105), fill="#e8c77a")
+    # Right: plastered garden wall and a tiled wooden gate
+    garden = box(354, 66, W, WALL_BASE)
+    streaks = ndimage.gaussian_filter(np.random.default_rng(6).random((H, W)), (9, 1))
+    streaks = (streaks - streaks.mean()) / streaks.std()
+    layer.paint(garden, PLASTER, 0.5 + (SOFT - 0.5) * 0.4 + streaks * 0.07 - np.clip((82 - YY) / 12, 0, 1) * 0.2)
+    layer.paint(garden & (SOFT < 0.27) & (YY > 84), BRICK, bricks(0.1))
+    layer.paint(box(354, 104, W, WALL_BASE), STONE, rubble(12, 15, occlusion))
+    layer.paint(box(353, 66, 355, WALL_BASE), INK[None], 0)
+    tiled_roof(layer, 346, 56, W + 12, 67, 3)
+    layer.paint(box(355, 69, W, 73), PLASTER, 0.1)
+    gate = box(392, 40, 460, WALL_BASE)
+    layer.paint(gate, WOOD, 0.45 + (FINE - 0.5) * 0.2)
+    leaves = box(399, 50, 453, WALL_BASE)
+    layer.paint(leaves, WOOD, 0.74 - ((XX - 399) % 9 == 8) * 0.35 + (noise(1.5) - 0.5) * 0.12 + occlusion)
+    layer.paint(leaves & ((XX == 426) | (YY % 26 < 2)), WOOD, 0.1)
+    for x in (421, 431):
+        layer.paint((XX - x) ** 2 + (YY - 90) ** 2 < 8, CLOTH, 0.85)
+    layer.outline(gate)
+    tiled_roof(layer, 378, 22, 474, 40, 5)
+    layer.paint(box(393, 42, 459, 47), WOOD, 0.05)
 
-    # Right: stacked crates and barrels, a mooring post, and a small crane arm
-    right = width - 118
-    outlined_rect(draw, (right, GROUND - 26, right + 28, GROUND), RUST, "#b78258", "#7c5236")
-    draw.line((right + 1, GROUND - 13, right + 27, GROUND - 13), fill="#7c5236")
-    draw.line((right + 2, GROUND - 25, right + 26, GROUND - 1), fill="#7c5236")
-    outlined_rect(draw, (right + 28, GROUND - 18, right + 48, GROUND), "#8b7a5c", "#a7957a", "#6c5c44")
-    outlined_rect(draw, (right + 6, GROUND - 42, right + 30, GROUND - 26), "#8b7a5c", "#a7957a", "#6c5c44")
-    for bx in (right + 54, right + 66):
-        outlined_rect(draw, (bx, GROUND - 16, bx + 10, GROUND), SLATE, SLATE_LIGHT, SLATE_DARK)
-        draw.line((bx + 1, GROUND - 11, bx + 9, GROUND - 11), fill=SLATE_DARK)
-        draw.line((bx + 1, GROUND - 5, bx + 9, GROUND - 5), fill=SLATE_DARK)
-
-    # Dock crane: slate lattice tower and arm reaching over the crates
-    cx = width - 34
-    outlined_rect(draw, (cx, 58, cx + 10, GROUND), SLATE, SLATE_LIGHT, SLATE_DARK)
-    for y in range(62, GROUND - 4, 8):
-        draw.line((cx + 1, y, cx + 9, y + 6), fill=SLATE_DARK)
-        draw.line((cx + 9, y, cx + 1, y + 6), fill=SLATE_DARK)
-    draw.rectangle((cx - 52, 56, cx + 14, 61), fill=SLATE, outline=OUTLINE)
-    draw.line((cx - 51, 57, cx + 13, 57), fill=SLATE_LIGHT)
-    draw.line((cx + 5, 44, cx - 48, 56), fill=OUTLINE)
-    draw.rectangle((cx + 3, 44, cx + 7, 56), fill=SLATE_DARK, outline=OUTLINE)
-    draw.line((cx - 44, 61, cx - 44, 92), fill=OUTLINE)
-    outlined_rect(draw, (cx - 48, 92, cx - 40, 96), RUST, "#b78258", "#7c5236")
-    return image
-
-
-def floor() -> Image.Image:
-    width = layer_width("floor")
-    image = Image.new("RGBA", (width, H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    rng = random.Random(5)
-
-    draw.line((0, GROUND, width, GROUND), fill=OUTLINE)
-    draw.line((0, GROUND + 1, width, GROUND + 1), fill=PLANK_TOP)
-    rows = [(GROUND + 2, GROUND + 5), (GROUND + 6, GROUND + 9), (GROUND + 10, GROUND + 14), (GROUND + 15, H)]
-    for i, (y0, y1) in enumerate(rows):
-        draw.rectangle((0, y0, width, y1), fill=PLANKS[i])
-        draw.line((0, y0, width, y0), fill=SEAM)
-        x = rng.randint(0, 30)
-        while x < width:
-            draw.line((x, y0, x, y1), fill=SEAM)
-            draw.point((x + 1, y0 + 1), fill=PLANK_HIGHLIGHT)
-            if rng.random() < 0.6:
-                draw.point((x + rng.randint(4, 12), y0 + 1 + (y1 - y0) // 2), fill=SEAM)
-            x += rng.randint(30, 56)
-        # Light grain on the upper rows only
-        if i < 2:
-            for _ in range(width // 10):
-                gx = rng.randrange(width)
-                draw.line((gx, y0 + 2, gx + rng.randint(2, 5), y0 + 2), fill=PLANK_HIGHLIGHT)
-    return image
+    # Greenery taking over the buildings
+    for x, y, rx, ry in ((158, 8, 16, 14), (160, 34, 10, 16), (155, 62, 8, 14), (161, 88, 7, 14), (8, 34, 18, 16), (4, 70, 10, 24)):
+        foliage(layer, x, y, rx, ry, size=5, light=0.06)
+    for x, y, rx, ry in ((368, 60, 20, 7), (490, 60, 26, 10), (500, 84, 14, 18), (474, 30, 12, 10), (214, 88, 16, 5), (308, 88, 18, 5), (182, 94, 12, 8), (342, 96, 10, 9)):
+        foliage(layer, x, y, rx, ry, size=5, light=0.05)
+    for x, rx in ((176, 13), (208, 10), (314, 14), (345, 10), (376, 12), (482, 16), (30, 16)):
+        foliage(layer, x, WALL_BASE - 5, rx, 6, size=4.5, light=0.0)
+    pot(layer, 107, WALL_BASE + 1)
+    pot(layer, 121, WALL_BASE, 5)
+    pot(layer, 49, WALL_BASE + 1, 7)
+    layer.px[WALL_BASE + 3:] = 0
+    layer.save("street")
 
 
-def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name, make in (("sky", sky), ("far", far), ("mid", mid), ("floor", floor)):
-        image = make()
-        image.save(OUT / f"{name}.png", optimize=True)
-        print(f"{name}.png {image.size}")
+def floor() -> None:
+    """Stone paving seen in perspective, with moss by the wall and soft leaf shade."""
+    layer = Layer()
+    scale = np.maximum(YY - EYE, 1) / (FEET - EYE)
+    world_x = (XX - CX) / scale
+    depth = 260 / scale
+    row = np.floor(depth / 26).astype(int)
+    across = world_x + (row % 2) * 24 + 4800
+    column = np.floor(across / 48).astype(int)
+    tone = np.random.default_rng(3).random((64, 256))[row % 64, column % 256]
+    joint_x = (across % 48) * scale < 1.0
+    joint_y = np.vstack([np.zeros((1, W), bool), row[1:] != row[:-1]])
+    lit = np.vstack([np.zeros((1, W), bool), joint_y[:-1]])
+    dapple = ndimage.gaussian_filter(np.random.default_rng(9).random((H, W)), (2, 7))
+    dapple = (dapple - dapple.mean()) / dapple.std()
+    contact = np.clip(1 - (YY - WALL_BASE) / 9, 0, 1)
+    value = 0.56 + tone * 0.15 + lit * 0.08 + (FINE - 0.5) * 0.12 - (dapple > 0.5) * 0.11 - contact * 0.42
+    value = value - (joint_x | joint_y) * 0.28
+    ground = YY >= WALL_BASE
+    layer.paint(ground, PAVE, value)
+    moss = ground & (YY < WALL_BASE + 9) & (SOFT + FINE * 0.4 > 0.72 + (YY - WALL_BASE) * 0.035)
+    layer.paint(moss, LEAF, 0.35 + FINE * 0.35)
+    weeds = np.random.default_rng(21)
+    ys, xs = np.nonzero(ground & (joint_x | joint_y) & (YY > WALL_BASE + 6))
+    for i in weeds.choice(len(ys), 14, replace=False):
+        x, y = int(xs[i]), int(ys[i])
+        layer.paint(poly((x - 2, y - 3), (x, y), (x + 1, y - 4), (x + 2, y), (x + 4, y - 2), (x + 1, y + 1)), LEAF, 0.55)
+    layer.save("floor")
+
+
+def menu() -> None:
+    """Flat picture of the stage for the menu background."""
+    image = Image.new("RGBA", (320, H))
+    for name in ("sky", "far", "floor", "street"):
+        image.alpha_composite(Image.open(OUT / f"{name}.png").crop((CX - 160, 0, CX + 160, H)))
+    image.convert("RGB").save(OUT / "menu.png", optimize=True)
 
 
 if __name__ == "__main__":
-    main()
+    OUT.mkdir(parents=True, exist_ok=True)
+    for make in (sky, far, street, floor, menu):
+        make()

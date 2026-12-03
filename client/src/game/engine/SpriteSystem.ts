@@ -5,10 +5,10 @@
 import { CharacterState, PlayerState, GAME_CONFIG } from './GameState';
 
 /**
- * Every frame in public/sprites sits on the same 800x600 canvas
- * (see scripts/normalize_sprites.py). A standing pose is this share of the canvas height.
+ * Every frame in public/sprites is drawn at the same scale with the feet on the bottom edge
+ * (see scripts/normalize_sprites.py). A standing pose is this many pixels tall.
  */
-export const SPRITE_STANDING_RATIO = 0.8;
+export const SPRITE_STANDING_PX = 480;
 
 export interface SpriteFrame {
   image: HTMLImageElement;
@@ -120,12 +120,14 @@ const ANIMATION_CONFIG: Record<string, {
     ],
   },
   crouch_heavy_kick: {
-    folder: 'crouch_kick_combo',
-    frameCount: 7,
+    folder: 'crouch_sweep',
+    frameCount: 9,
     frameDuration: 1,
     loop: false,
-    frameIndices: [10, 11, 12, 13, 14, 15, 16],
+    activeFrameFile: 'crouch_sweep_03.png',
     phaseAttack: { startup: 9, active: 6, recovery: 22 },
+    startupFrameIndices: [0, 0, 0, 0, 1, 1, 1, 2, 2],
+    recoveryFrameIndices: [3, 3, 4, 5, 6, 7, 8],
     states: [
       CharacterState.CROUCH_HEAVY_KICK,
     ],
@@ -303,6 +305,19 @@ const ANIMATION_CONFIG: Record<string, {
       CharacterState.SPECIAL_1,
     ],
   },
+  uppercut: {
+    folder: 'uppercut',
+    frameCount: 6,
+    frameDuration: 1,
+    loop: false,
+    phaseAttack: { startup: 5, active: 10, recovery: 32 },
+    activeFrameFile: 'uppercut_02.png',
+    startupFrameIndices: [0, 0, 1, 1, 1],
+    recoveryFrameIndices: [2, 3, 4, 4, 4, 4, 5, 5],
+    states: [
+      CharacterState.SPECIAL_2,
+    ],
+  },
   hurt_light: {
     folder: 'hurt_light',
     frameCount: 1,
@@ -344,12 +359,31 @@ const ANIMATION_CONFIG: Record<string, {
       CharacterState.GET_UP,
     ],
   },
+  victory: {
+    folder: 'victory',
+    frameCount: 2,
+    frameDuration: 24,
+    loop: true,
+    states: [
+      CharacterState.VICTORY,
+    ],
+  },
+  defeat: {
+    folder: 'knockdown',
+    frameCount: 5,
+    frameDuration: 6,
+    loop: false,
+    frameIndices: [37, 35, 33, 31, 30],
+    states: [
+      CharacterState.DEFEAT,
+    ],
+  },
 };
 
 type AnimationConfig = (typeof ANIMATION_CONFIG)[string];
 
-/** Loaded in the background — 49 frames, not needed for match start */
-const DEFERRED_ANIMATION_KEYS = new Set(['knockdown']);
+/** Loaded in the background — not needed for match start */
+const DEFERRED_ANIMATION_KEYS = new Set(['knockdown', 'victory', 'defeat']);
 
 export type SpriteLoadProgressCallback = (loaded: number, total: number) => void;
 

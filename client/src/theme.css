@@ -1,5 +1,5 @@
 /*
- * Shared look for every menu screen: the harbor stage art behind,
+ * Shared look for every menu screen: the stage art behind,
  * a pixel font for headings and buttons, chunky borders with hard shadows.
  * Loaded last (from App.tsx) so it overrides the older per-screen colours.
  */
@@ -19,20 +19,17 @@
   --pixel-font: 'Press Start 2P', monospace;
 }
 
-/* Stage art as the menu background (same layers the fight uses, without the floor) */
+/* Stage art as the menu background */
 :root .title-screen,
 :root .lobby,
 :root .controls-settings-screen {
   background-color: #7f9fb6;
   background-image:
     linear-gradient(to bottom, rgba(28, 34, 48, 0.3), rgba(28, 34, 48, 0.78)),
-    url('/stage/floor.png'),
-    url('/stage/mid.png'),
-    url('/stage/far.png'),
-    url('/stage/sky.png');
-  background-size: cover, auto 100%, auto 100%, auto 100%, cover;
-  background-position: center, left bottom, left bottom, center bottom, center;
-  background-repeat: no-repeat, repeat-x, repeat-x, repeat-x, no-repeat;
+    url('/stage/menu.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   image-rendering: pixelated;
 }
 

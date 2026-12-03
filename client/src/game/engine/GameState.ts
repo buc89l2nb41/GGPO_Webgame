@@ -31,6 +31,8 @@ export enum CharacterState {
   CROUCH_LIGHT_KICK = 'CROUCH_LIGHT_KICK',
   CROUCH_HEAVY_KICK = 'CROUCH_HEAVY_KICK',
   SPECIAL_1 = 'SPECIAL_1',
+  /** Rising uppercut */
+  SPECIAL_2 = 'SPECIAL_2',
   HIT_STUN = 'HIT_STUN',
   HIT_STUN_LIGHT = 'HIT_STUN_LIGHT',
   HIT_STUN_HEAVY = 'HIT_STUN_HEAVY',
@@ -39,6 +41,10 @@ export enum CharacterState {
   GET_UP = 'GET_UP',
   DASH_FORWARD = 'DASH_FORWARD',
   DASH_BACKWARD = 'DASH_BACKWARD',
+  /** Round won: fist in the air */
+  VICTORY = 'VICTORY',
+  /** Round lost on time: drops to the floor */
+  DEFEAT = 'DEFEAT',
 }
 
 export type AirJumpKind = 'hop' | 'normal' | 'hyper_hop' | 'hyper_jump';
@@ -213,14 +219,27 @@ export const GAME_CONFIG = {
   DROPKICK_FINISHER_KNOCKBACK: 500,
   /** Frames of full-speed slide on knockdown finisher (like heavy hitstun) */
   DROPKICK_FINISHER_SLIDE_FRAMES: 20,
+  /** Rising uppercut: frame it leaves the ground, launch speeds, early invulnerability */
+  UPPERCUT_TAKEOFF_FRAME: 3,
+  UPPERCUT_RISE_VELOCITY: -2000,
+  UPPERCUT_FORWARD_VELOCITY: 260,
+  UPPERCUT_INVINCIBLE_FRAMES: 6,
+  /** Upward speed given to a grounded opponent hit by the uppercut */
+  UPPERCUT_LAUNCH_VELOCITY: -1300,
   HYPER_DOWN_UP_WINDOW: 14,
   // All long jumps use the same vertical force (apex = character height × 1.08)
   JUMP_FORCE_FULL: -2579,
   MAX_HEALTH: 1000,
   ROUND_TIME: 99 * 60,
   ROUNDS_TO_WIN: 2,
-  /** Frames to show round result before next round (60fps × 3s) */
-  ROUND_END_DELAY_FRAMES: 180,
+  /** Frames to show round result before next round (60fps × 4s) */
+  ROUND_END_DELAY_FRAMES: 240,
+  /** A knockout plays at half speed for this many frames */
+  KO_SLOW_FRAMES: 40,
+  /** "K.O." / "TIME UP" is shown this long, then the winner poses and their name appears */
+  ROUND_END_CALL_FRAMES: 90,
+  /** Frame of KNOCKDOWN where the character lies flat (a knocked out player stays there) */
+  KNOCKDOWN_LYING_FRAME: 18,
   /** Frames to show "N COMBO!" after opponent stun ends (60fps × 0.3s) */
   COMBO_DISPLAY_FRAMES: 18,
   /** Hit freeze on connect — extends combo link windows (SF-style) */

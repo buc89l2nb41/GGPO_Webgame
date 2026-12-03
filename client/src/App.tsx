@@ -116,7 +116,7 @@ function App() {
       <div className="title-screen">
         <div className="title-content">
           <h1 className="game-title">GGPO FIGHTER</h1>
-          <p className="subtitle">HARBOR PIER</p>
+          <p className="subtitle">HILLSIDE ALLEY</p>
           
           <div className="menu-buttons">
             <button className="menu-btn primary" onClick={handleLocalPlay}>

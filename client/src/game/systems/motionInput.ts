@@ -86,6 +86,19 @@ export function matchesHadouken(history: RelativeDirection[]): boolean {
   return false;
 }
 
+/**
+ * Dragon-punch motion (623): → ↓ ↘, with ↘ as the last direction held.
+ * Ending on → is left to 236, so walking forward into 236 still works.
+ */
+export function matchesUppercut(history: RelativeDirection[]): boolean {
+  const seq = compressHistory(history).filter((dir) => dir !== 'N');
+  if (seq[seq.length - 1] !== 'DF') {
+    return false;
+  }
+  const down = seq.lastIndexOf('D');
+  return down > 0 && seq.slice(0, down).includes('F');
+}
+
 /** Looser 236 for special cancels — ↓ then → is enough (↘ optional). */
 export function matchesHadoukenLenient(history: RelativeDirection[]): boolean {
   if (matchesHadouken(history)) {

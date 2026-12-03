@@ -11,7 +11,7 @@ This script:
   3. keeps the untouched originals in ../sprite/_game_src (only on the first run),
   4. clears the grey halo that background removal left on the edges,
   5. redraws each frame from the original onto a CANVAS_W x CANVAS_H canvas where
-     a standing pose is STANDING_RATIO of the canvas height, feet on the bottom edge
+     a standing pose is STANDING_PX tall, feet on the bottom edge
      for ground moves, and the character's offset from the centre kept.
 
 Folders whose character looks clearly smaller or bigger than the walk cycle
@@ -41,8 +41,7 @@ UNUSED = REPO / "sprite" / "_unused_from_public"
 
 CANVAS_H = 600
 CANVAS_W = 800
-STANDING_RATIO = 0.8  # keep in sync with SPRITE_STANDING_RATIO in SpriteSystem.ts
-STANDING_PX = round(CANVAS_H * STANDING_RATIO)
+STANDING_PX = 480  # keep in sync with SPRITE_STANDING_PX in SpriteSystem.ts
 ALPHA_CUTOFF = 40
 FOOT_GAP_PX = 2
 SPECK_RATIO = 0.03  # blobs smaller than 3% of the biggest one are removed
@@ -58,6 +57,10 @@ AIRBORNE = {
     "dropkick",
     "knockdown",
 }
+
+# Folders whose scale is set by hand, because matching by area does not fit the pose
+# (victory: the raised fist fills the image, so the body alone is smaller than STANDING_PX).
+FIXED_SCALE = {"crouch_sweep": 1.0, "victory": 1.3, "uppercut": 1.84}
 
 
 def used_files() -> list[str]:
@@ -126,7 +129,7 @@ def folder_factors(used: list[str]) -> dict[str, float]:
     factors = {}
     for folder, values in areas.items():
         factor = (reference / statistics.median(values)) ** 0.5
-        factors[folder] = factor if abs(factor - 1) > 0.10 else 1.0
+        factors[folder] = FIXED_SCALE.get(folder, factor if abs(factor - 1) > 0.10 else 1.0)
     return factors
 
 
@@ -167,12 +170,16 @@ def redraw(rel: str, factor: float) -> Image.Image:
         bottom = CANVAS_H - round((source.height - box[3]) * scale)
     else:
         bottom = CANVAS_H - FOOT_GAP_PX
+    canvas_h = CANVAS_H
+    if bottom < height:  # taller than a normal frame (raised fist): grow the canvas upwards
+        canvas_h += height - bottom + FOOT_GAP_PX
+        bottom = canvas_h - (CANVAS_H - bottom)
     top = bottom - height
 
     if left < 0 or left + width > CANVAS_W or top < 0:
-        raise SystemExit(f"{rel} does not fit on the {CANVAS_W}x{CANVAS_H} canvas")
+        raise SystemExit(f"{rel} does not fit on the {CANVAS_W}x{canvas_h} canvas")
 
-    canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H))
+    canvas = Image.new("RGBA", (CANVAS_W, canvas_h))
     canvas.alpha_composite(cropped, (left, top))
     return canvas
 

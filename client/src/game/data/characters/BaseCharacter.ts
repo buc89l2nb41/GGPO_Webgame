@@ -547,6 +547,32 @@ export const BASE_CHARACTER: CharacterData = {
       },
     },
     
+    [CharacterState.SPECIAL_2]: {
+      duration: 47,
+      canMove: false,
+      canAttack: false,
+      canBlock: false,
+      canJump: false,
+      hurtbox: DEFAULT_HURTBOX,
+      hitbox: {
+        offset: { x: 0, y: -47500 },
+        width: 15000,
+        height: 33500,
+      },
+      frameData: {
+        startup: 5,
+        active: 10,
+        recovery: 32,
+        damage: 110,
+        hitstun: 20,
+        blockstun: 14,
+        knockback: 150,
+        isLow: false,
+        isOverhead: false,
+        canCancel: false,
+      },
+    },
+    
     [CharacterState.HIT_STUN]: {
       duration: -1,
       canMove: false,

@@ -4,7 +4,7 @@
  */
 
 import { GameState, PlayerState, GAME_CONFIG, CharacterState, getRoundIntroPhase, getMatchResult, isRoundIntroActive } from './GameState';
-import { SpriteData, SPRITE_STANDING_RATIO, getAnimationFrame } from './SpriteSystem';
+import { SpriteData, SPRITE_STANDING_PX, getAnimationFrame } from './SpriteSystem';
 import { BASE_CHARACTER, getHitbox, getHurtbox, getPushbox } from '../data/characters/BaseCharacter';
 import { getCameraX } from '../systems/PhysicsSystem';
 import {
@@ -58,13 +58,19 @@ const CROUCH_STATES = new Set([
   CharacterState.CROUCH_HEAVY_KICK,
 ]);
 
-/** Harbor stage drawn by scripts/make_stage.py at 320x180 per screen, scrolled at different speeds */
-const STAGE_LOW_RES_WIDTH = 320;
+/**
+ * Alley stage drawn by scripts/make_stage.py, in low-res pixels (320x180 per screen).
+ * Layers are centred on the stage; `factor` is how fast each one scrolls.
+ */
+const STAGE_ART = { screenWidth: 320, height: 180, wallBase: 128, eye: 70, feet: 162 };
+/** Scroll speed of the ground at a row: 1 where the fighters stand, slower further away */
+const groundFactor = (row: number): number =>
+  (row - STAGE_ART.eye) / (STAGE_ART.feet - STAGE_ART.eye);
 const STAGE_LAYERS = [
   { name: 'sky', factor: 0 },
   { name: 'far', factor: 0.25 },
-  { name: 'mid', factor: 0.6 },
-  { name: 'floor', factor: 1 },
+  { name: 'floor', factor: null },
+  { name: 'street', factor: groundFactor(STAGE_ART.wallBase) },
 ] as const;
 
 /** Pixel font loaded in index.html; falls back to monospace until it arrives */
@@ -214,14 +220,33 @@ export class Renderer {
     this.ctx.fillStyle = gradient;
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // Parallax layers; the gradient above shows only until they finish loading.
-    const pixel = this.canvas.width / STAGE_LOW_RES_WIDTH;
-    const cameraScreenX = this.toScreenWidth(this.cameraX);
+    // The gradient above shows only until the layers finish loading.
+    const { screenWidth, height, wallBase } = STAGE_ART;
+    const pixel = this.canvas.width / screenWidth;
+    const rowHeight = this.canvas.height / height;
+    const cameraCentre = (GAME_CONFIG.STAGE_WIDTH - GAME_CONFIG.VIEWPORT_WIDTH) / 2;
+    const cameraOffset = this.toScreenWidth(this.cameraX - cameraCentre) / pixel;
+
     for (const layer of STAGE_LAYERS) {
       const image = stageImages.get(layer.name);
       if (!image || !image.complete || image.naturalWidth === 0) continue;
-      const offset = Math.round((cameraScreenX * layer.factor) / pixel) * pixel;
-      this.ctx.drawImage(image, -offset, 0, image.naturalWidth * pixel, image.naturalHeight * pixel);
+      const left = (factor: number) =>
+        Math.round(((image.naturalWidth - screenWidth) / 2 + cameraOffset * factor) * pixel) / pixel;
+
+      if (layer.factor !== null) {
+        this.ctx.drawImage(
+          image, left(layer.factor), 0, screenWidth, height,
+          0, 0, this.canvas.width, this.canvas.height,
+        );
+        continue;
+      }
+      // Ground: each row scrolls at its own speed, so it reads as a flat plane
+      for (let row = wallBase; row < height; row++) {
+        this.ctx.drawImage(
+          image, left(groundFactor(row)), row, screenWidth, 1,
+          0, row * rowHeight, this.canvas.width, rowHeight,
+        );
+      }
     }
   }
 
@@ -311,10 +336,10 @@ export class Renderer {
     for (const player of state.players) {
       // Shadow shrinks as the character rises off the floor
       const lift = Math.max(0, GAME_CONFIG.GROUND_Y - player.position.y) / GAME_CONFIG.SPRITE_TARGET_HEIGHT;
-      const radius = this.toScreenWidth(GAME_CONFIG.HURTBOX_WIDTH) * 0.7 * Math.max(0.4, 1 - lift * 0.6);
+      const radius = this.toScreenWidth(GAME_CONFIG.HURTBOX_WIDTH) * 0.48 * Math.max(0.4, 1 - lift * 0.6);
       this.ctx.fillStyle = `rgba(20, 26, 38, ${0.45 * Math.max(0.3, 1 - lift)})`;
       this.ctx.beginPath();
-      this.ctx.ellipse(this.toScreenX(player.position.x), groundY + 2, radius, radius * 0.18, 0, 0, Math.PI * 2);
+      this.ctx.ellipse(this.toScreenX(player.position.x), groundY - 4, radius, radius * 0.17, 0, 0, Math.PI * 2);
       this.ctx.fill();
     }
 
@@ -366,7 +391,9 @@ export class Renderer {
         || player.state === CharacterState.HIT_STUN_HEAVY
         || player.state === CharacterState.KNOCKDOWN
         || player.state === CharacterState.GET_UP
-        || player.state === CharacterState.LANDING;
+        || player.state === CharacterState.LANDING
+        || player.state === CharacterState.VICTORY
+        || player.state === CharacterState.DEFEAT;
       const animCounter = useStateFrame
         ? player.stateFrame
         : isJumping
@@ -386,7 +413,7 @@ export class Renderer {
         }
         
         const targetHeight = this.toScreenHeight(GAME_CONFIG.SPRITE_TARGET_HEIGHT);
-        const scale = targetHeight / (frame.height * SPRITE_STANDING_RATIO);
+        const scale = targetHeight / SPRITE_STANDING_PX;
         const drawWidth = frame.width * scale;
         const drawHeight = frame.height * scale;
         
@@ -491,6 +518,7 @@ export class Renderer {
       CharacterState.JUMP_LIGHT_KICK,
       CharacterState.JUMP_HEAVY_KICK,
       CharacterState.SPECIAL_1,
+      CharacterState.SPECIAL_2,
     ].includes(state);
   }
 
@@ -801,12 +829,19 @@ export class Renderer {
   }
 
   private renderRoundResult(state: GameState): void {
-    const centerY = this.canvas.height / 2 - 40;
-    this.drawBanner(centerY, 170);
     this.ctx.textAlign = 'center';
 
+    if (state.roundEndTimer < GAME_CONFIG.ROUND_END_CALL_FRAMES) {
+      const isKnockout = state.players.some((player) => player.health <= 0);
+      this.drawShoutText(isKnockout ? 'K.O.' : 'TIME UP', this.canvas.width / 2, 215, 76, '#fff2a8', '#f05a1c');
+      return;
+    }
+
+    // Kept high and without a banner so the winner's pose stays visible
+    const centerY = 136;
+
     const winnerText = state.winner !== null ? `${state.winner + 1}P WINS` : 'DRAW';
-    this.drawShoutText(winnerText, this.canvas.width / 2, centerY + 14, 48, '#fff2a8', '#f08a1c');
+    this.drawShoutText(winnerText, this.canvas.width / 2, centerY + 14, 40, '#fff2a8', '#f08a1c');
 
     if (state.isMatchOver) {
       const matchResult = getMatchResult(state);
@@ -816,8 +851,8 @@ export class Renderer {
           : matchResult === 'p1'
             ? '1P TAKES THE MATCH'
             : '2P TAKES THE MATCH';
-      this.drawShoutText(matchText, this.canvas.width / 2, centerY + 56, 18, '#ffffff', '#c9d2ff');
-      this.drawShoutText('F5 TO RESTART', this.canvas.width / 2, centerY + 84, 12, '#ffffff', '#c9d2ff');
+      this.drawShoutText(matchText, this.canvas.width / 2, this.canvas.height - 38, 18, '#ffffff', '#c9d2ff');
+      this.drawShoutText('F5 TO RESTART', this.canvas.width / 2, this.canvas.height - 14, 12, '#ffffff', '#c9d2ff');
     }
   }
 

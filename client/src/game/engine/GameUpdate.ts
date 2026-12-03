@@ -9,6 +9,7 @@ import {
   InputState,
   CharacterState,
   AirJumpKind,
+  DEFAULT_INPUT,
   GAME_CONFIG,
   cloneGameState,
   createInitialPlayerState,
@@ -36,6 +37,7 @@ import {
   pushDirectionHistory,
   matchesHadouken,
   matchesSpecialCancelMotion,
+  matchesUppercut,
   hasAttackButtonPressed,
 } from '../systems/motionInput';
 import { BASE_CHARACTER, getHitbox, getHurtbox, getStateData } from '../data/characters/BaseCharacter';
@@ -57,6 +59,7 @@ const ATTACK_DATA: Record<string, { startup: number; active: number; recovery: n
   [CharacterState.JUMP_LIGHT_KICK]: { startup: 5, active: 4, recovery: 8, damage: 25, hitstun: 14, blockstun: 9 },
   [CharacterState.JUMP_HEAVY_KICK]: { startup: 6, active: 5, recovery: 12, damage: 55, hitstun: 18, blockstun: 12 },
   [CharacterState.SPECIAL_1]: { startup: 8, active: 15, recovery: 17, damage: 70, hitstun: 14, blockstun: 12 },
+  [CharacterState.SPECIAL_2]: { startup: 5, active: 10, recovery: 32, damage: 110, hitstun: 20, blockstun: 14 },
 };
 
 export function gameUpdate(state: GameState, inputs: [InputState, InputState]): GameState {
@@ -231,7 +234,11 @@ function updatePlayerState(
           return newPlayer;
         }
 
-        if (isJumpAttackState(newPlayer.state) || newPlayer.state === CharacterState.SPECIAL_1) {
+        if (
+          isJumpAttackState(newPlayer.state)
+          || newPlayer.state === CharacterState.SPECIAL_1
+          || newPlayer.state === CharacterState.SPECIAL_2
+        ) {
           newPlayer.state = newPlayer.isGrounded
             ? CharacterState.IDLE
             : CharacterState.JUMP_FALL;
@@ -242,6 +249,9 @@ function updatePlayerState(
       } else {
         if (newPlayer.state === CharacterState.SPECIAL_1) {
           applyDropkickVelocity(newPlayer);
+        }
+        if (newPlayer.state === CharacterState.SPECIAL_2) {
+          applyUppercutVelocity(newPlayer);
         }
         newPlayer.stateFrame++;
         return newPlayer;
@@ -801,7 +811,7 @@ function consumeAttackBuffer(player: PlayerState, pressed: InputState): void {
 
 function getHitstopFrames(attackerState: CharacterState, blocked: boolean): number {
   if (blocked) return GAME_CONFIG.HITSTOP_BLOCK_FRAMES;
-  if (isHeavyAttackState(attackerState)) return GAME_CONFIG.HITSTOP_HEAVY_FRAMES;
+  if (isHeavyAttackState(attackerState) || attackerState === CharacterState.SPECIAL_2) return GAME_CONFIG.HITSTOP_HEAVY_FRAMES;
   return GAME_CONFIG.HITSTOP_LIGHT_FRAMES;
 }
 
@@ -1046,6 +1056,9 @@ function trySpecialMove(player: PlayerState, justPressed: InputState, _frameNumb
   if (isAirborneState(player.state)) {
     return false;
   }
+  if (hasPunchPressed(justPressed) && matchesUppercut(player.directionHistory)) {
+    return startUppercut(player);
+  }
   if (!matchesHadouken(player.directionHistory)) {
     return false;
   }
@@ -1059,11 +1072,42 @@ function trySpecialMoveCancel(player: PlayerState, justPressed: InputState): boo
   if (isAirborneState(player.state)) {
     return false;
   }
+  if (hasPunchPressed(justPressed) && matchesUppercut(player.directionHistory)) {
+    return startUppercut(player);
+  }
   const crouching = isCrouchingState(player.state) || player.input.down;
   if (!matchesSpecialCancelMotion(player.directionHistory, { implyCrouchDown: crouching })) {
     return false;
   }
   return startDropkick(player);
+}
+
+function hasPunchPressed(input: InputState): boolean {
+  return input.lightPunch || input.heavyPunch;
+}
+
+function startUppercut(player: PlayerState): boolean {
+  player.state = CharacterState.SPECIAL_2;
+  player.stateFrame = 0;
+  player.attackHitLanded = false;
+  player.attackHitsLanded = 0;
+  player.directionHistory = [];
+  player.velocity = { x: 0, y: 0 };
+  player.invincibleFrames = Math.max(player.invincibleFrames, GAME_CONFIG.UPPERCUT_INVINCIBLE_FRAMES);
+  return true;
+}
+
+function applyUppercutVelocity(player: PlayerState): void {
+  if (player.stateFrame === GAME_CONFIG.UPPERCUT_TAKEOFF_FRAME) {
+    const forward = player.facingRight ? 1 : -1;
+    player.velocity = {
+      x: forward * GAME_CONFIG.UPPERCUT_FORWARD_VELOCITY,
+      y: GAME_CONFIG.UPPERCUT_RISE_VELOCITY,
+    };
+    player.isGrounded = false;
+  } else if (player.isGrounded) {
+    player.velocity = { ...player.velocity, x: 0 };
+  }
 }
 
 function startDropkick(player: PlayerState): boolean {
@@ -1199,7 +1243,7 @@ function resolveAirborneLanding(player: PlayerState): PlayerState {
     return player;
   }
 
-  if (player.state === CharacterState.SPECIAL_1) {
+  if (player.state === CharacterState.SPECIAL_1 || player.state === CharacterState.SPECIAL_2) {
     return player;
   }
 
@@ -1293,7 +1337,9 @@ function shouldCheckHitOnFrame(attacker: PlayerState, attackData: { startup: num
     );
   }
 
-  const hitOnAnyActiveFrame = attacker.state === CharacterState.CROUCH_HEAVY_KICK;
+  const hitOnAnyActiveFrame =
+    attacker.state === CharacterState.CROUCH_HEAVY_KICK
+    || attacker.state === CharacterState.SPECIAL_2;
   return hitOnAnyActiveFrame || attacker.stateFrame === attackData.startup;
 }
 
@@ -1331,7 +1377,10 @@ function getHitReactionState(
   attackerState: CharacterState,
   hitsLandedBefore = 0,
 ): CharacterState {
-  if (attackerState === CharacterState.CROUCH_HEAVY_KICK) {
+  if (
+    attackerState === CharacterState.CROUCH_HEAVY_KICK
+    || attackerState === CharacterState.SPECIAL_2
+  ) {
     return CharacterState.KNOCKDOWN;
   }
   if (attackerState === CharacterState.SPECIAL_1) {
@@ -1613,6 +1662,8 @@ function processHits(state: GameState): GameState {
             && attacker.state === CharacterState.SPECIAL_1
             && attacker.attackHitsLanded + 1 >= GAME_CONFIG.DROPKICK_HIT_COUNT;
 
+          const isUppercut = attacker.state === CharacterState.SPECIAL_2;
+
           newState.players[attackerIdx] = {
             ...attacker,
             ...connectState,
@@ -1645,6 +1696,17 @@ function processHits(state: GameState): GameState {
                 isGrounded: true,
                 position: { ...pushedDefender.position, y: GAME_CONFIG.GROUND_Y },
                 velocity: { x: pushDir * velocity, y: 0 },
+              };
+            } else if (isUppercut) {
+              const { velocity } = getKnockbackForHit(knockback, false, false, attacker.state);
+              newState.players[defenderIdx] = {
+                ...defender,
+                health: Math.max(0, defender.health - hitDamage),
+                hitstun: 0,
+                state: CharacterState.KNOCKDOWN,
+                stateFrame: 0,
+                isGrounded: false,
+                velocity: { x: pushDir * velocity, y: GAME_CONFIG.UPPERCUT_LAUNCH_VELOCITY },
               };
             } else {
               newState.players[defenderIdx] = {
@@ -1687,7 +1749,7 @@ function processHits(state: GameState): GameState {
             };
           }
 
-          if (!knockdown || isDropkickFinisher) {
+          if (!knockdown || isDropkickFinisher || isUppercut) {
             newState.hitstopRemaining = Math.max(
               newState.hitstopRemaining,
               getHitstopFrames(attacker.state, false),
@@ -1758,15 +1820,82 @@ function updateAfterRoundEnd(state: GameState): GameState {
   newState.frameNumber++;
   newState.roundEndTimer++;
 
-  if (newState.roundEndTimer < GAME_CONFIG.ROUND_END_DELAY_FRAMES) {
-    return newState;
-  }
-
-  if (newState.isMatchOver) {
-    return newState;
+  if (newState.roundEndTimer < GAME_CONFIG.ROUND_END_DELAY_FRAMES || newState.isMatchOver) {
+    return playRoundEnding(newState);
   }
 
   return startNextRound(newState);
+}
+
+/** Let the last hit play out without input, then put both players in their win / lose pose. */
+function playRoundEnding(state: GameState): GameState {
+  const isKnockout = state.players.some((player) => player.health <= 0);
+  if (isKnockout && state.roundEndTimer < GAME_CONFIG.KO_SLOW_FRAMES && state.roundEndTimer % 2 === 1) {
+    return state;
+  }
+
+  state.players = [
+    updateRoundEndPlayer(state.players[0], 0, state),
+    updateRoundEndPlayer(state.players[1], 1, state),
+  ];
+  const newState = applyPhysics(state);
+  newState.players = [
+    resolveAirborneLanding(newState.players[0]),
+    resolveAirborneLanding(newState.players[1]),
+  ];
+  return newState;
+}
+
+function updateRoundEndPlayer(player: PlayerState, playerIndex: number, state: GameState): PlayerState {
+  if (player.state === CharacterState.VICTORY || player.state === CharacterState.DEFEAT) {
+    return { ...player, velocity: { x: 0, y: 0 }, stateFrame: player.stateFrame + 1 };
+  }
+
+  const isKnockedOut = player.health <= 0;
+  if (
+    isKnockedOut
+    && player.state === CharacterState.KNOCKDOWN
+    && player.stateFrame >= GAME_CONFIG.KNOCKDOWN_LYING_FRAME
+  ) {
+    // Slide to a stop and stay down
+    return { ...player, velocity: { ...player.velocity, x: Math.trunc(player.velocity.x / 2) } };
+  }
+
+  const idlePlayer: PlayerState = {
+    ...player,
+    input: { ...DEFAULT_INPUT },
+    previousInput: { ...DEFAULT_INPUT },
+    lightPunchPressFrame: -9999,
+    heavyPunchPressFrame: -9999,
+    lightKickPressFrame: -9999,
+    heavyKickPressFrame: -9999,
+  };
+  const next = decayPlayerStun(updatePlayerState(idlePlayer, playerIndex, state, DEFAULT_INPUT));
+
+  const isBusy =
+    !next.isGrounded
+    || next.hitstun > 0
+    || next.blockstun > 0
+    || isAttackingState(next.state)
+    || next.state === CharacterState.KNOCKDOWN
+    || next.state === CharacterState.GET_UP
+    || next.state === CharacterState.JUMP_START
+    || next.state === CharacterState.LANDING;
+  if (isBusy) {
+    return next;
+  }
+
+  const standing = { ...next, velocity: { x: 0, y: 0 }, stateFrame: 0 };
+  if (isKnockedOut) {
+    return { ...standing, state: CharacterState.KNOCKDOWN };
+  }
+  if (state.winner === null || state.roundEndTimer < GAME_CONFIG.ROUND_END_CALL_FRAMES) {
+    return { ...standing, state: CharacterState.IDLE };
+  }
+  return {
+    ...standing,
+    state: state.winner === playerIndex ? CharacterState.VICTORY : CharacterState.DEFEAT,
+  };
 }
 
 function startNextRound(state: GameState): GameState {
