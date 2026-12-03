@@ -4,7 +4,7 @@
  */
 
 import { GameState, PlayerState, GAME_CONFIG, CharacterState, getRoundIntroPhase, getMatchResult, isRoundIntroActive } from './GameState';
-import { SpriteData, getAnimationFrame } from './SpriteSystem';
+import { SpriteData, SPRITE_STANDING_RATIO, getAnimationFrame } from './SpriteSystem';
 import { BASE_CHARACTER, getHitbox, getHurtbox, getPushbox } from '../data/characters/BaseCharacter';
 import { getCameraX } from '../systems/PhysicsSystem';
 import {
@@ -58,6 +58,36 @@ const CROUCH_STATES = new Set([
   CharacterState.CROUCH_HEAVY_KICK,
 ]);
 
+/** Harbor stage drawn by scripts/make_stage.py at 320x180 per screen, scrolled at different speeds */
+const STAGE_LOW_RES_WIDTH = 320;
+const STAGE_LAYERS = [
+  { name: 'sky', factor: 0 },
+  { name: 'far', factor: 0.25 },
+  { name: 'mid', factor: 0.6 },
+  { name: 'floor', factor: 1 },
+] as const;
+
+/** Pixel font loaded in index.html; falls back to monospace until it arrives */
+const HUD_FONT = '"Press Start 2P", monospace';
+const HUD_BAR = { width: 500, height: 28, y: 36, padding: 44 };
+const HUD_COLORS = {
+  frame: '#1c2230',
+  empty: '#33405a',
+  damage: '#e0393e',
+  p1: '#6fe3d6',
+  p2: '#ff8a7a',
+};
+
+const stageImages = new Map<string, HTMLImageElement>();
+function loadStageImages(): void {
+  if (stageImages.size > 0 || typeof Image === 'undefined') return;
+  for (const layer of STAGE_LAYERS) {
+    const image = new Image();
+    image.src = `/stage/${layer.name}.png`;
+    stageImages.set(layer.name, image);
+  }
+}
+
 export class Renderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -79,6 +109,8 @@ export class Renderer {
   /** Camera X position (left edge of viewport in game units) */
   private cameraX: number = 0;
   private editorPreview: HitboxEditorPreview | null = null;
+  /** Health shown by the draining red bar, per player (renderer-only, not game state) */
+  private damageTrail: [number, number] = [1, 1];
 
   constructor(canvas: HTMLCanvasElement, config: Partial<RendererConfig> = {}) {
     this.canvas = canvas;
@@ -97,6 +129,7 @@ export class Renderer {
     this.scaleY = this.config.canvasHeight / GAME_CONFIG.VIEWPORT_HEIGHT;
     
     this.ctx.imageSmoothingEnabled = false;
+    loadStageImages();
   }
 
   setConfig(config: Partial<RendererConfig>): void {
@@ -175,28 +208,31 @@ export class Renderer {
 
   private renderBackground(): void {
     const gradient = this.ctx.createLinearGradient(0, 0, 0, this.canvas.height);
-    gradient.addColorStop(0, '#0f0f23');
-    gradient.addColorStop(0.6, '#1a1a2e');
-    gradient.addColorStop(1, '#16213e');
+    gradient.addColorStop(0, '#7f9fb6');
+    gradient.addColorStop(0.6, '#c6d0cf');
+    gradient.addColorStop(1, '#5f7c8b');
     this.ctx.fillStyle = gradient;
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // Parallax layers; the gradient above shows only until they finish loading.
+    const pixel = this.canvas.width / STAGE_LOW_RES_WIDTH;
+    const cameraScreenX = this.toScreenWidth(this.cameraX);
+    for (const layer of STAGE_LAYERS) {
+      const image = stageImages.get(layer.name);
+      if (!image || !image.complete || image.naturalWidth === 0) continue;
+      const offset = Math.round((cameraScreenX * layer.factor) / pixel) * pixel;
+      this.ctx.drawImage(image, -offset, 0, image.naturalWidth * pixel, image.naturalHeight * pixel);
+    }
   }
 
   private renderStage(): void {
+    // Position markers and walls are debugging aids only
+    if (!this.config.showDebugInfo) {
+      return;
+    }
+
     const groundY = this.toScreenY(GAME_CONFIG.GROUND_Y);
-    
-    // Ground
-    this.ctx.fillStyle = '#2d2d44';
-    this.ctx.fillRect(0, groundY, this.canvas.width, this.canvas.height - groundY);
-    
-    // Ground line
-    this.ctx.strokeStyle = '#4a4a6a';
-    this.ctx.lineWidth = 3;
-    this.ctx.beginPath();
-    this.ctx.moveTo(0, groundY);
-    this.ctx.lineTo(this.canvas.width, groundY);
-    this.ctx.stroke();
-    
+
     // Position markers on ground (every 1/10 of viewport width)
     const markerInterval = GAME_CONFIG.VIEWPORT_WIDTH / 10;
     const startMarker = Math.floor(this.cameraX / markerInterval) * markerInterval;
@@ -271,6 +307,17 @@ export class Renderer {
   }
 
   private renderPlayers(state: GameState): void {
+    const groundY = this.toScreenY(GAME_CONFIG.GROUND_Y);
+    for (const player of state.players) {
+      // Shadow shrinks as the character rises off the floor
+      const lift = Math.max(0, GAME_CONFIG.GROUND_Y - player.position.y) / GAME_CONFIG.SPRITE_TARGET_HEIGHT;
+      const radius = this.toScreenWidth(GAME_CONFIG.HURTBOX_WIDTH) * 0.7 * Math.max(0.4, 1 - lift * 0.6);
+      this.ctx.fillStyle = `rgba(20, 26, 38, ${0.45 * Math.max(0.3, 1 - lift)})`;
+      this.ctx.beginPath();
+      this.ctx.ellipse(this.toScreenX(player.position.x), groundY + 2, radius, radius * 0.18, 0, 0, Math.PI * 2);
+      this.ctx.fill();
+    }
+
     state.players.forEach((player, index) => {
       this.renderPlayer(player, index, state);
     });
@@ -339,7 +386,7 @@ export class Renderer {
         }
         
         const targetHeight = this.toScreenHeight(GAME_CONFIG.SPRITE_TARGET_HEIGHT);
-        const scale = targetHeight / frame.height;
+        const scale = targetHeight / (frame.height * SPRITE_STANDING_RATIO);
         const drawWidth = frame.width * scale;
         const drawHeight = frame.height * scale;
         
@@ -576,83 +623,127 @@ export class Renderer {
     }
   }
 
+  /** Bar with its inner end cut at an angle, pointing at the timer */
+  private slantedBarPath(x: number, y: number, width: number, height: number, slantRight: boolean): void {
+    const cut = height * 0.8;
+    this.ctx.beginPath();
+    if (slantRight) {
+      this.ctx.moveTo(x, y);
+      this.ctx.lineTo(x + width, y);
+      this.ctx.lineTo(x + width - cut, y + height);
+      this.ctx.lineTo(x, y + height);
+    } else {
+      this.ctx.moveTo(x, y);
+      this.ctx.lineTo(x + width, y);
+      this.ctx.lineTo(x + width, y + height);
+      this.ctx.lineTo(x + cut, y + height);
+    }
+    this.ctx.closePath();
+  }
+
   private renderHealthBars(state: GameState): void {
-    const barWidth = 500;
-    const barHeight = 30;
-    const barY = 30;
-    const padding = 50;
-    
+    const { width: barWidth, height: barHeight, y: barY, padding } = HUD_BAR;
+
     state.players.forEach((player, index) => {
-      const barX = index === 0 ? padding : this.canvas.width - padding - barWidth;
-      const healthPercent = player.health / player.maxHealth;
-      
-      this.ctx.fillStyle = '#333';
-      this.ctx.fillRect(barX, barY, barWidth, barHeight);
-      
-      const healthColor = index === 0 ? '#4ecdc4' : '#ff6b6b';
-      this.ctx.fillStyle = healthColor;
-      
-      if (index === 0) {
-        this.ctx.fillRect(barX, barY, barWidth * healthPercent, barHeight);
+      const isP1 = index === 0;
+      const barX = isP1 ? padding : this.canvas.width - padding - barWidth;
+      const healthPercent = Math.max(0, player.health / player.maxHealth);
+
+      // Red "recent damage" bar drains after the real one (visual only)
+      if (healthPercent >= this.damageTrail[index]) {
+        this.damageTrail[index] = healthPercent;
       } else {
-        const healthWidth = barWidth * healthPercent;
-        this.ctx.fillRect(barX + barWidth - healthWidth, barY, healthWidth, barHeight);
+        this.damageTrail[index] = Math.max(healthPercent, this.damageTrail[index] - 0.006);
       }
-      
-      this.ctx.strokeStyle = '#fff';
-      this.ctx.lineWidth = 2;
-      this.ctx.strokeRect(barX, barY, barWidth, barHeight);
-      
-      this.ctx.fillStyle = '#fff';
-      this.ctx.font = 'bold 16px monospace';
-      this.ctx.textAlign = index === 0 ? 'left' : 'right';
-      const textX = index === 0 ? barX : barX + barWidth;
-      this.ctx.fillText(`P${index + 1}`, textX, barY - 5);
+
+      this.ctx.save();
+      this.slantedBarPath(barX - 4, barY - 4, barWidth + 8, barHeight + 8, isP1);
+      this.ctx.fillStyle = HUD_COLORS.frame;
+      this.ctx.fill();
+      this.slantedBarPath(barX, barY, barWidth, barHeight, isP1);
+      this.ctx.fillStyle = HUD_COLORS.empty;
+      this.ctx.fill();
+      this.ctx.clip();
+
+      const drawFill = (percent: number, style: string | CanvasGradient) => {
+        const w = barWidth * percent;
+        this.ctx.fillStyle = style;
+        this.ctx.fillRect(isP1 ? barX + barWidth - w : barX, barY, w, barHeight);
+      };
+      drawFill(this.damageTrail[index], HUD_COLORS.damage);
+
+      const gradient = this.ctx.createLinearGradient(0, barY, 0, barY + barHeight);
+      const low = healthPercent < 0.3;
+      gradient.addColorStop(0, low ? '#ff8a7a' : '#fff2a8');
+      gradient.addColorStop(0.45, low ? '#ff4b3e' : '#ffd23f');
+      gradient.addColorStop(1, low ? '#b3221a' : '#f08a1c');
+      drawFill(healthPercent, gradient);
+
+      this.ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      this.ctx.fillRect(barX, barY + 3, barWidth, 3);
+      this.ctx.restore();
+
+      // Player tag under the bar, on the outer side
+      const tagX = isP1 ? barX : barX + barWidth;
+      this.ctx.font = `14px ${HUD_FONT}`;
+      this.ctx.textAlign = isP1 ? 'left' : 'right';
+      this.ctx.lineWidth = 4;
+      this.ctx.strokeStyle = HUD_COLORS.frame;
+      this.ctx.strokeText(`${index + 1}P`, tagX, barY + barHeight + 26);
+      this.ctx.fillStyle = isP1 ? HUD_COLORS.p1 : HUD_COLORS.p2;
+      this.ctx.fillText(`${index + 1}P`, tagX, barY + barHeight + 26);
     });
   }
 
   private renderTimer(state: GameState): void {
     const seconds = Math.ceil(state.roundTimer / 60);
-    
-    this.ctx.fillStyle = '#fff';
-    this.ctx.font = 'bold 48px monospace';
+    const boxW = 88;
+    const boxH = 66;
+    const x = this.canvas.width / 2 - boxW / 2;
+    const y = HUD_BAR.y - 14;
+
+    this.ctx.fillStyle = HUD_COLORS.frame;
+    this.ctx.fillRect(x - 4, y - 4, boxW + 8, boxH + 8);
+    this.ctx.fillStyle = HUD_COLORS.empty;
+    this.ctx.fillRect(x, y, boxW, boxH);
+
+    this.ctx.font = `32px ${HUD_FONT}`;
     this.ctx.textAlign = 'center';
-    this.ctx.fillText(seconds.toString().padStart(2, '0'), this.canvas.width / 2, 60);
+    this.ctx.fillStyle = seconds <= 10 ? '#ff6b5e' : '#ffe08a';
+    this.ctx.fillText(seconds.toString().padStart(2, '0'), this.canvas.width / 2, y + 50);
   }
 
   private renderRoundIndicators(state: GameState): void {
-    const dotSize = 12;
-    const spacing = 25;
-    const y = 80;
-    
+    const size = 9;
+    const spacing = 24;
+    const y = HUD_BAR.y + HUD_BAR.height + 20;
+
     for (let i = 0; i < GAME_CONFIG.ROUNDS_TO_WIN; i++) {
-      const x1 = this.canvas.width / 2 - 60 - i * spacing;
-      const x2 = this.canvas.width / 2 + 60 + i * spacing;
-      
-      this.ctx.beginPath();
-      this.ctx.arc(x1, y, dotSize / 2, 0, Math.PI * 2);
-      this.ctx.fillStyle = i < state.roundWins[0] ? '#4ecdc4' : '#333';
-      this.ctx.fill();
-      this.ctx.strokeStyle = '#fff';
-      this.ctx.lineWidth = 1;
-      this.ctx.stroke();
-      
-      this.ctx.beginPath();
-      this.ctx.arc(x2, y, dotSize / 2, 0, Math.PI * 2);
-      this.ctx.fillStyle = i < state.roundWins[1] ? '#ff6b6b' : '#333';
-      this.ctx.fill();
-      this.ctx.stroke();
+      for (const index of [0, 1] as const) {
+        const offset = 80 + i * spacing;
+        const x = index === 0 ? this.canvas.width / 2 - offset : this.canvas.width / 2 + offset;
+        const won = i < state.roundWins[index];
+
+        this.ctx.beginPath();
+        this.ctx.moveTo(x, y - size);
+        this.ctx.lineTo(x + size, y);
+        this.ctx.lineTo(x, y + size);
+        this.ctx.lineTo(x - size, y);
+        this.ctx.closePath();
+        this.ctx.fillStyle = won ? '#ffd23f' : HUD_COLORS.empty;
+        this.ctx.fill();
+        this.ctx.lineWidth = 3;
+        this.ctx.strokeStyle = HUD_COLORS.frame;
+        this.ctx.stroke();
+      }
     }
   }
 
   private renderComboCounter(state: GameState): void {
     if (state.isRoundOver || isRoundIntroActive(state)) return;
 
-    const barWidth = 500;
-    const barY = 30;
-    const barHeight = 30;
-    const padding = 50;
-    const comboY = barY + barHeight + 36;
+    const { width: barWidth, height: barHeight, y: barY, padding } = HUD_BAR;
+    const comboY = barY + barHeight + 74;
 
     state.comboDisplayCount.forEach((lingerCount, index) => {
       const liveCount = state.comboCounts[index];
@@ -662,61 +753,71 @@ export class Renderer {
       const comboActive = liveCount >= 2;
       if (!comboActive && state.frameNumber >= state.comboDisplayUntilFrame[index]) return;
 
-      const text = `${count} COMBO!`;
       const barX = index === 0 ? padding : this.canvas.width - padding - barWidth;
       const textX = index === 0 ? barX : barX + barWidth;
 
       this.ctx.textAlign = index === 0 ? 'left' : 'right';
-      this.ctx.font = 'bold 32px monospace';
-      this.ctx.strokeStyle = '#000';
-      this.ctx.lineWidth = 4;
-      this.ctx.strokeText(text, textX, comboY);
-      this.ctx.fillStyle = '#ffcc00';
-      this.ctx.fillText(text, textX, comboY);
+      this.drawShoutText(`${count} HITS`, textX, comboY, 26, '#fff2a8', '#f08a1c');
     });
   }
 
-  private renderRoundIntro(state: GameState, phase: 'announce' | 'fight'): void {
-    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+  /** Big outlined text with a vertical gradient, used for announcements */
+  private drawShoutText(text: string, x: number, y: number, size: number, top: string, bottom: string): void {
+    this.ctx.font = `${size}px ${HUD_FONT}`;
+    this.ctx.lineJoin = 'round';
+    this.ctx.lineWidth = Math.max(4, size / 6);
+    this.ctx.strokeStyle = HUD_COLORS.frame;
+    this.ctx.fillStyle = 'rgba(20, 26, 38, 0.6)';
+    this.ctx.fillText(text, x + size / 10, y + size / 10);
+    this.ctx.strokeText(text, x, y);
+    const gradient = this.ctx.createLinearGradient(0, y - size, 0, y);
+    gradient.addColorStop(0, top);
+    gradient.addColorStop(1, bottom);
+    this.ctx.fillStyle = gradient;
+    this.ctx.fillText(text, x, y);
+  }
 
+  /** Horizontal dark band that fades out to the sides */
+  private drawBanner(centerY: number, height: number): void {
+    const gradient = this.ctx.createLinearGradient(0, 0, this.canvas.width, 0);
+    gradient.addColorStop(0, 'rgba(20, 26, 38, 0)');
+    gradient.addColorStop(0.25, 'rgba(20, 26, 38, 0.75)');
+    gradient.addColorStop(0.75, 'rgba(20, 26, 38, 0.75)');
+    gradient.addColorStop(1, 'rgba(20, 26, 38, 0)');
+    this.ctx.fillStyle = gradient;
+    this.ctx.fillRect(0, centerY - height / 2, this.canvas.width, height);
+  }
+
+  private renderRoundIntro(state: GameState, phase: 'announce' | 'fight'): void {
+    const centerY = this.canvas.height / 2 - 40;
+    this.drawBanner(centerY, 150);
     this.ctx.textAlign = 'center';
-    this.ctx.fillStyle = '#fff';
 
     if (phase === 'announce') {
-      this.ctx.font = 'bold 72px monospace';
-      this.ctx.fillText(`ROUND ${state.roundNumber}!`, this.canvas.width / 2, this.canvas.height / 2 + 20);
+      this.drawShoutText(`ROUND ${state.roundNumber}`, this.canvas.width / 2, centerY + 26, 52, '#ffffff', '#b9c6ff');
     } else {
-      this.ctx.font = 'bold 96px monospace';
-      this.ctx.fillStyle = '#ffcc00';
-      this.ctx.fillText('FIGHT!', this.canvas.width / 2, this.canvas.height / 2 + 25);
+      this.drawShoutText('FIGHT!', this.canvas.width / 2, centerY + 34, 72, '#fff2a8', '#f05a1c');
     }
   }
 
   private renderRoundResult(state: GameState): void {
-    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-    this.ctx.fillRect(0, this.canvas.height / 2 - 60, this.canvas.width, 120);
-    
-    this.ctx.fillStyle = '#fff';
-    this.ctx.font = 'bold 48px monospace';
+    const centerY = this.canvas.height / 2 - 40;
+    this.drawBanner(centerY, 170);
     this.ctx.textAlign = 'center';
-    
-    const winnerText = state.winner !== null 
-      ? `PLAYER ${state.winner + 1} WINS!`
-      : 'DRAW!';
-    
-    this.ctx.fillText(winnerText, this.canvas.width / 2, this.canvas.height / 2 + 15);
+
+    const winnerText = state.winner !== null ? `${state.winner + 1}P WINS` : 'DRAW';
+    this.drawShoutText(winnerText, this.canvas.width / 2, centerY + 14, 48, '#fff2a8', '#f08a1c');
 
     if (state.isMatchOver) {
-      this.ctx.font = 'bold 24px monospace';
       const matchResult = getMatchResult(state);
       const matchText =
         matchResult === 'draw'
-          ? 'MATCH DRAW — F5 TO RESTART'
+          ? 'MATCH DRAW'
           : matchResult === 'p1'
-            ? 'P1 WINS MATCH — F5 TO RESTART'
-            : 'P2 WINS MATCH — F5 TO RESTART';
-      this.ctx.fillText(matchText, this.canvas.width / 2, this.canvas.height / 2 + 55);
+            ? '1P TAKES THE MATCH'
+            : '2P TAKES THE MATCH';
+      this.drawShoutText(matchText, this.canvas.width / 2, centerY + 56, 18, '#ffffff', '#c9d2ff');
+      this.drawShoutText('F5 TO RESTART', this.canvas.width / 2, centerY + 84, 12, '#ffffff', '#c9d2ff');
     }
   }
 

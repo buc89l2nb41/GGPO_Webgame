@@ -4,6 +4,12 @@
 
 import { CharacterState, PlayerState, GAME_CONFIG } from './GameState';
 
+/**
+ * Every frame in public/sprites sits on the same 800x600 canvas
+ * (see scripts/normalize_sprites.py). A standing pose is this share of the canvas height.
+ */
+export const SPRITE_STANDING_RATIO = 0.8;
+
 export interface SpriteFrame {
   image: HTMLImageElement;
   width: number;

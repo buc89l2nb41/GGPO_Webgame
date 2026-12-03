@@ -1,0 +1,226 @@
+/*
+ * Shared look for every menu screen: the harbor stage art behind,
+ * a pixel font for headings and buttons, chunky borders with hard shadows.
+ * Loaded last (from App.tsx) so it overrides the older per-screen colours.
+ */
+
+:root {
+  --ink: #1c2230;
+  --panel: rgba(32, 40, 54, 0.9);
+  --panel-edge: #d9b48a;
+  --slot: #2f3a4c;
+  --slot-hover: #3e4c62;
+  --gold-top: #fff2a8;
+  --gold: #ffd23f;
+  --gold-bottom: #f08a1c;
+  --p1: #6fe3d6;
+  --p2: #ff8a7a;
+  --muted: #b8c4cf;
+  --pixel-font: 'Press Start 2P', monospace;
+}
+
+/* Stage art as the menu background (same layers the fight uses, without the floor) */
+:root .title-screen,
+:root .lobby,
+:root .controls-settings-screen {
+  background-color: #7f9fb6;
+  background-image:
+    linear-gradient(to bottom, rgba(28, 34, 48, 0.3), rgba(28, 34, 48, 0.78)),
+    url('/stage/floor.png'),
+    url('/stage/mid.png'),
+    url('/stage/far.png'),
+    url('/stage/sky.png');
+  background-size: cover, auto 100%, auto 100%, auto 100%, cover;
+  background-position: center, left bottom, left bottom, center bottom, center;
+  background-repeat: no-repeat, repeat-x, repeat-x, repeat-x, no-repeat;
+  image-rendering: pixelated;
+}
+
+:root .title-screen::before {
+  background: radial-gradient(ellipse at 50% 35%, rgba(255, 236, 200, 0.16), transparent 60%);
+}
+
+/* Title */
+:root .game-title {
+  font-family: var(--pixel-font);
+  font-weight: normal;
+  font-size: clamp(26px, 7vmin, 64px);
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  color: var(--gold);
+  background: linear-gradient(to bottom, var(--gold-top) 0%, var(--gold) 45%, var(--gold-bottom) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(4px 4px 0 var(--ink)) drop-shadow(-2px -2px 0 var(--ink)) drop-shadow(2px -2px 0 var(--ink)) drop-shadow(-2px 2px 0 var(--ink));
+  text-shadow: none;
+  animation: none;
+  margin-bottom: 16px;
+}
+
+:root .subtitle {
+  font-family: var(--pixel-font);
+  font-size: clamp(8px, 1.8vmin, 12px);
+  color: var(--muted);
+  letter-spacing: 0.1em;
+}
+
+:root .menu-buttons {
+  width: min(100%, 440px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Buttons */
+:root .menu-btn,
+:root .lobby-btn,
+:root .pause-menu button {
+  font-family: var(--pixel-font);
+  font-weight: normal;
+  font-size: clamp(11px, 2.4vmin, 14px);
+  letter-spacing: 0.08em;
+  background: var(--slot);
+  color: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px #4a5a70, 4px 4px 0 var(--ink);
+  transition: transform 0.08s, box-shadow 0.08s, background 0.08s;
+}
+
+:root .menu-btn:hover:not(:disabled),
+:root .lobby-btn:hover,
+:root .pause-menu button:hover {
+  background: var(--slot-hover);
+  color: #fff;
+  border-color: var(--ink);
+  transform: translate(-1px, -1px);
+  box-shadow: inset 0 0 0 2px var(--panel-edge), 5px 5px 0 var(--ink);
+}
+
+:root .menu-btn:active,
+:root .lobby-btn:active,
+:root .pause-menu button:active {
+  transform: translate(3px, 3px);
+  box-shadow: inset 0 0 0 2px #4a5a70, 1px 1px 0 var(--ink);
+}
+
+:root .menu-btn.primary,
+:root .lobby-btn.primary {
+  background: linear-gradient(to bottom, var(--gold-top), var(--gold) 50%, var(--gold-bottom));
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px #fff8d0, 4px 4px 0 var(--ink);
+}
+
+:root .menu-btn.primary:hover,
+:root .lobby-btn.primary:hover {
+  background: linear-gradient(to bottom, #fffbe0, var(--gold-top) 40%, var(--gold));
+  box-shadow: inset 0 0 0 2px #fff, 5px 5px 0 var(--ink);
+}
+
+:root .menu-btn.secondary,
+:root .lobby-btn.cancel {
+  background: rgba(28, 34, 48, 0.7);
+  color: var(--muted);
+  font-size: clamp(9px, 2vmin, 11px);
+}
+
+/* Panels */
+:root .lobby-container,
+:root .controls-settings-content,
+:root .pause-menu {
+  background: var(--panel);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--panel-edge), 8px 8px 0 rgba(28, 34, 48, 0.8);
+}
+
+:root .lobby-title,
+:root .controls-settings-content h1,
+:root .pause-menu h2 {
+  font-family: var(--pixel-font);
+  font-weight: normal;
+  font-size: clamp(16px, 3.6vmin, 24px);
+  color: var(--gold);
+  text-shadow: 3px 3px 0 var(--ink);
+  letter-spacing: 0.08em;
+}
+
+:root .control-group,
+:root .bindings-panel {
+  background: rgba(28, 34, 48, 0.75);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px #4a5a70;
+}
+
+:root .control-group h3,
+:root .bindings-panel h3 {
+  font-family: var(--pixel-font);
+  font-weight: normal;
+  font-size: clamp(9px, 2vmin, 12px);
+  color: var(--p1);
+}
+
+:root .control-group:last-child h3,
+:root .bindings-panel.player-2 h3 {
+  color: var(--p2);
+}
+
+:root .control-group p {
+  color: #e6ecf1;
+}
+
+:root .binding-row {
+  background: var(--slot);
+  border-radius: 0;
+}
+
+:root .binding-key,
+:root .room-input {
+  border-radius: 0;
+  background: var(--ink);
+}
+
+:root .room-code {
+  font-family: var(--pixel-font);
+  color: var(--gold);
+  background: var(--ink);
+  border-radius: 0;
+}
+
+:root .hint {
+  color: var(--muted);
+}
+
+:root .feature-badge {
+  font-family: var(--pixel-font);
+  font-size: clamp(7px, 1.6vmin, 9px);
+  color: var(--gold-top);
+  background: rgba(28, 34, 48, 0.75);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+
+/* In-game buttons sit at the bottom so they do not cover the health bars */
+:root .back-btn {
+  top: auto;
+  bottom: calc(10px * var(--ui-scale, 1));
+  font-family: var(--pixel-font);
+  font-size: calc(9px * var(--ui-scale, 1));
+  background: rgba(28, 34, 48, 0.75);
+  color: var(--muted);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+
+:root .connection-info {
+  top: auto;
+  bottom: calc(10px * var(--ui-scale, 1));
+}
+
+:root .loading-text {
+  font-family: var(--pixel-font);
+  font-size: calc(12px * var(--ui-scale, 1));
+  color: var(--gold);
+}

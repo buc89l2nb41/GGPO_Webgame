@@ -7,6 +7,7 @@ import { PeerConnection } from './network/webrtc/PeerConnection';
 import { SyncHealthStatus } from './network/sync/SyncHealthMonitor';
 import { loadKeyBindings } from './settings/keyBindings';
 import './App.css';
+import './theme.css';
 
 type AppScreen = 'title' | 'local' | 'lobby' | 'online' | 'controls';
 
@@ -115,7 +116,7 @@ function App() {
       <div className="title-screen">
         <div className="title-content">
           <h1 className="game-title">GGPO FIGHTER</h1>
-          <p className="subtitle">Rollback Netcode Fighting Game</p>
+          <p className="subtitle">HARBOR PIER</p>
           
           <div className="menu-buttons">
             <button className="menu-btn primary" onClick={handleLocalPlay}>
