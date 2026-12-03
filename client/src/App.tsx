@@ -9,7 +9,7 @@ import { loadKeyBindings } from './settings/keyBindings';
 import './App.css';
 import './theme.css';
 
-type AppScreen = 'title' | 'local' | 'lobby' | 'online' | 'controls';
+type AppScreen = 'title' | 'cpu' | 'local' | 'lobby' | 'online' | 'controls';
 
 function App() {
   const [screen, setScreen] = useState<AppScreen>('title');
@@ -19,6 +19,10 @@ function App() {
   const [syncStatus, setSyncStatus] = useState<SyncHealthStatus>('synced');
   const [syncMessage, setSyncMessage] = useState('Synced');
   const keyBindings = useMemo(() => loadKeyBindings(), [screen]);
+
+  const handleCpuPlay = useCallback(() => {
+    setScreen('cpu');
+  }, []);
 
   const handleLocalPlay = useCallback(() => {
     setScreen('local');
@@ -119,7 +123,10 @@ function App() {
           <p className="subtitle">HILLSIDE ALLEY</p>
           
           <div className="menu-buttons">
-            <button className="menu-btn primary" onClick={handleLocalPlay}>
+            <button className="menu-btn primary" onClick={handleCpuPlay}>
+              VS CPU
+            </button>
+            <button className="menu-btn local-play" onClick={handleLocalPlay}>
               LOCAL PLAY
             </button>
             <button className="menu-btn" onClick={handleOnlinePlay}>
@@ -155,24 +162,19 @@ function App() {
         onBack={handleBack}
       />
     );
-  } else if (screen === 'local' || screen === 'online') {
+  } else if (screen === 'cpu' || screen === 'local' || screen === 'online') {
     content = (
       <div className="app">
         <GameCanvas 
           showDebug={showDebug}
+          vsCpu={screen === 'cpu'}
           keyBindings={keyBindings}
           peerConnection={screen === 'online' ? onlineConnection : null}
           localPlayerIndex={isHost ? 0 : 1}
           onSyncStatusChange={screen === 'online' ? handleSyncStatusChange : undefined}
           onSyncFailed={screen === 'online' ? handleSyncFailed : undefined}
-          onReturnToMenu={screen === 'online' ? handleBack : undefined}
+          onReturnToMenu={handleBack}
         />
-        <button 
-          className="back-btn"
-          onClick={handleBack}
-        >
-          ← Back to Menu
-        </button>
         {screen === 'online' && onlineConnection && (
           <div className="connection-info">
             <span className={`connection-status ${connectionBadgeClass}`}>
@@ -191,7 +193,7 @@ function App() {
   }
 
   return (
-    <AspectRatioViewport layout={screen === 'local' || screen === 'online' ? 'game' : 'menu'}>
+    <AspectRatioViewport layout={screen === 'cpu' || screen === 'local' || screen === 'online' ? 'game' : 'menu'}>
       {content}
     </AspectRatioViewport>
   );

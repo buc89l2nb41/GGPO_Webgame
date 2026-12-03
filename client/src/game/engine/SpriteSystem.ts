@@ -760,6 +760,8 @@ function getUniformPhaseSpriteIndex(
 
 const KNOCKDOWN_STATE_FRAMES = 30;
 const GET_UP_STATE_FRAMES = 20;
+/** The frames before this one still stand upright, which looked like the hit had missed */
+const KNOCKDOWN_FIRST_SPRITE = 7;
 
 function getKnockdownSequenceFrameIndex(
   player: PlayerState,
@@ -777,7 +779,7 @@ function getKnockdownSequenceFrameIndex(
 
   const totalDuration = KNOCKDOWN_STATE_FRAMES + GET_UP_STATE_FRAMES;
   const index = Math.floor((sequenceFrame * spriteCount) / totalDuration);
-  return Math.min(spriteCount - 1, Math.max(0, index));
+  return Math.min(spriteCount - 1, Math.max(KNOCKDOWN_FIRST_SPRITE, index));
 }
 
 function resolvePhaseStartupFrame(

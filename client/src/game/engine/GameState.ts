@@ -231,6 +231,9 @@ export const GAME_CONFIG = {
   /** Rapid kicks: one kick every this many frames, and how many of them the leg is out */
   RAPID_KICK_INTERVAL: 6,
   RAPID_KICK_HIT_FRAMES: 4,
+  RAPID_KICK_COUNT: 6,
+  /** Once a kick lands, the opponent is pulled to this distance and held there for the rest */
+  RAPID_KICK_HOLD_DISTANCE: 20000,
   HYPER_DOWN_UP_WINDOW: 14,
   // All long jumps use the same vertical force (apex = character height × 1.08)
   JUMP_FORCE_FULL: -2579,

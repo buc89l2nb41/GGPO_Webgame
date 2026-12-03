@@ -200,17 +200,6 @@
 }
 
 /* In-game buttons sit at the bottom so they do not cover the health bars */
-:root .back-btn {
-  top: auto;
-  bottom: calc(10px * var(--ui-scale, 1));
-  font-family: var(--pixel-font);
-  font-size: calc(9px * var(--ui-scale, 1));
-  background: rgba(28, 34, 48, 0.75);
-  color: var(--muted);
-  border: 2px solid var(--ink);
-  border-radius: 0;
-}
-
 :root .connection-info {
   top: auto;
   bottom: calc(10px * var(--ui-scale, 1));
@@ -220,4 +209,23 @@
   font-family: var(--pixel-font);
   font-size: calc(12px * var(--ui-scale, 1));
   color: var(--gold);
+}
+
+/* Phones: finger-sized pause buttons, and nothing on the title screen that needs a keyboard */
+@media (pointer: coarse) {
+  :root .pause-menu {
+    padding: 20px 28px;
+  }
+
+  :root .pause-menu button {
+    min-width: 160px;
+    min-height: 44px;
+    padding: 8px 20px;
+  }
+
+  :root .title-screen .local-play,
+  :root .title-screen .controls-preview,
+  :root .title-screen .hint {
+    display: none;
+  }
 }

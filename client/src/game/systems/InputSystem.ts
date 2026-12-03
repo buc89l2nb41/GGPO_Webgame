@@ -5,6 +5,7 @@
  */
 
 import { InputState } from '../engine/GameState';
+import { mergeTouchInput } from './touchInput';
 
 export interface KeyBindings {
   up: string[];
@@ -115,7 +116,7 @@ export class InputSystem {
   }
 
   getPlayer1Input(): InputState {
-    return this.getInputFromBindings(this.player1Bindings);
+    return mergeTouchInput(this.getInputFromBindings(this.player1Bindings));
   }
 
   getPlayer2Input(): InputState {

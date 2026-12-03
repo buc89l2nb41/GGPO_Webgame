@@ -17,6 +17,9 @@ export interface RendererConfig {
   canvasHeight: number;
   showHitboxes: boolean;
   showDebugInfo: boolean;
+  playerNames: [string, string];
+  /** Keyboard hints such as "F5 TO RESTART" */
+  showKeyHints: boolean;
 }
 
 const DEFAULT_RENDERER_CONFIG: RendererConfig = {
@@ -24,6 +27,8 @@ const DEFAULT_RENDERER_CONFIG: RendererConfig = {
   canvasHeight: 720,
   showHitboxes: false,
   showDebugInfo: false,
+  playerNames: ['1P', '2P'],
+  showKeyHints: true,
 };
 
 /** Jump states that share the same animation sequence */
@@ -718,9 +723,9 @@ export class Renderer {
       this.ctx.textAlign = isP1 ? 'left' : 'right';
       this.ctx.lineWidth = 4;
       this.ctx.strokeStyle = HUD_COLORS.frame;
-      this.ctx.strokeText(`${index + 1}P`, tagX, barY + barHeight + 26);
+      this.ctx.strokeText(this.config.playerNames[index], tagX, barY + barHeight + 26);
       this.ctx.fillStyle = isP1 ? HUD_COLORS.p1 : HUD_COLORS.p2;
-      this.ctx.fillText(`${index + 1}P`, tagX, barY + barHeight + 26);
+      this.ctx.fillText(this.config.playerNames[index], tagX, barY + barHeight + 26);
     });
   }
 
@@ -841,7 +846,7 @@ export class Renderer {
     // Kept high and without a banner so the winner's pose stays visible
     const centerY = 136;
 
-    const winnerText = state.winner !== null ? `${state.winner + 1}P WINS` : 'DRAW';
+    const winnerText = state.winner !== null ? `${this.config.playerNames[state.winner]} WINS` : 'DRAW';
     this.drawShoutText(winnerText, this.canvas.width / 2, centerY + 14, 40, '#fff2a8', '#f08a1c');
 
     if (state.isMatchOver) {
@@ -850,10 +855,14 @@ export class Renderer {
         matchResult === 'draw'
           ? 'MATCH DRAW'
           : matchResult === 'p1'
-            ? '1P TAKES THE MATCH'
-            : '2P TAKES THE MATCH';
-      this.drawShoutText(matchText, this.canvas.width / 2, this.canvas.height - 38, 18, '#ffffff', '#c9d2ff');
-      this.drawShoutText('F5 TO RESTART', this.canvas.width / 2, this.canvas.height - 14, 12, '#ffffff', '#c9d2ff');
+            ? `${this.config.playerNames[0]} TAKES THE MATCH`
+            : `${this.config.playerNames[1]} TAKES THE MATCH`;
+      // Phones have buttons along the bottom, so the text goes under the winner's name there
+      const matchTextY = this.config.showKeyHints ? this.canvas.height - 38 : centerY + 50;
+      this.drawShoutText(matchText, this.canvas.width / 2, matchTextY, 18, '#ffffff', '#c9d2ff');
+      if (this.config.showKeyHints) {
+        this.drawShoutText('F5 TO RESTART', this.canvas.width / 2, this.canvas.height - 14, 12, '#ffffff', '#c9d2ff');
+      }
     }
   }
 

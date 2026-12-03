@@ -6,12 +6,15 @@ import { InputSystem } from '../game/systems/InputSystem';
 import { gameUpdate } from '../game/engine/GameUpdate';
 import { globalSpriteLoader } from '../game/engine/SpriteSystem';
 import { StoredKeyBindings } from '../settings/keyBindings';
+import { CpuPlayer } from '../game/ai/cpuPlayer';
 import { GAME_WIDTH, GAME_HEIGHT } from '../components/AspectRatioViewport';
 
 export interface UseGameCanvasOptions {
   showDebug?: boolean;
   showHitboxes?: boolean;
   pauseOnStart?: boolean;
+  /** Player 2 is played by the computer */
+  vsCpu?: boolean;
   keyBindings: StoredKeyBindings;
   onGameStateChange?: (state: GameState) => void;
 }
@@ -20,6 +23,7 @@ export function useGameCanvas({
   showDebug = false,
   showHitboxes = false,
   pauseOnStart = false,
+  vsCpu = false,
   keyBindings,
   onGameStateChange,
 }: UseGameCanvasOptions) {
@@ -63,6 +67,8 @@ export function useGameCanvas({
         canvasHeight: GAME_HEIGHT,
         showDebugInfo: showDebug,
         showHitboxes,
+        playerNames: ['1P', vsCpu ? 'CPU' : '2P'],
+        showKeyHints: !window.matchMedia('(pointer: coarse)').matches,
       });
       rendererRef.current = renderer;
 
@@ -87,11 +93,16 @@ export function useGameCanvas({
 
       const initialState = createInitialGameState();
 
+      const cpu = vsCpu ? new CpuPlayer(1) : null;
+
       gameLoop = new GameLoop(
         initialState,
         renderer,
         gameUpdate,
-        (playerIndex) => inputSystem!.getInput(playerIndex),
+        (playerIndex) =>
+          cpu && playerIndex === 1
+            ? cpu.getInput(gameLoop!.getState())
+            : inputSystem!.getInput(playerIndex),
       );
 
       gameLoopRef.current = gameLoop;
@@ -122,7 +133,7 @@ export function useGameCanvas({
       if (gameLoop) gameLoop.stop();
       if (inputSystem) inputSystem.stop();
     };
-  }, [showDebug, showHitboxes, pauseOnStart, onGameStateChange, keyBindings]);
+  }, [showDebug, showHitboxes, pauseOnStart, vsCpu, onGameStateChange, keyBindings]);
 
   useEffect(() => {
     if (!pauseOnStart || !gameLoopRef.current) return;

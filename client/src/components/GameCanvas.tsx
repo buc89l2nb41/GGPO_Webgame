@@ -6,7 +6,7 @@
 
 
 
-import { type RefObject } from 'react';
+import { useCallback, useState, type RefObject } from 'react';
 
 import { GameLoopStats } from '../game/engine/GameLoop';
 
@@ -26,16 +26,23 @@ import { GameState } from '../game/engine/GameState';
 import { SyncHealthStatus } from '../network/sync/SyncHealthMonitor';
 import { SyncStatusOverlay } from './SyncStatusOverlay';
 
+import { MoveList } from './MoveList';
+
+import { TouchControls } from './TouchControls';
+
+import { useTouchMode } from '../hooks/useTouchMode';
+
+import { BASE_CHARACTER } from '../game/data/characters/BaseCharacter';
+
 
 
 interface GameCanvasProps {
 
   showDebug?: boolean;
-
+  /** Local match against the computer */
+  vsCpu?: boolean;
   onGameStateChange?: (state: GameState) => void;
-
   keyBindings: StoredKeyBindings;
-
   peerConnection?: PeerConnection | null;
 
   localPlayerIndex?: number;
@@ -51,8 +58,8 @@ interface GameCanvasProps {
 
 
 export function GameCanvas({
-
   showDebug = false,
+  vsCpu = false,
 
   onGameStateChange,
 
@@ -103,12 +110,14 @@ export function GameCanvas({
   return (
 
     <LocalGameCanvas
-
+      vsCpu={vsCpu}
       showDebug={showDebug}
 
       keyBindings={keyBindings}
 
       onGameStateChange={onGameStateChange}
+
+      onReturnToMenu={onReturnToMenu}
 
     />
 
@@ -119,24 +128,28 @@ export function GameCanvas({
 
 
 interface LocalGameCanvasProps {
-
+  vsCpu: boolean;
   showDebug?: boolean;
 
   onGameStateChange?: (state: GameState) => void;
 
   keyBindings: StoredKeyBindings;
 
+  onReturnToMenu?: () => void;
+
 }
 
 
 
 function LocalGameCanvas({
-
+  vsCpu,
   showDebug = false,
 
   onGameStateChange,
 
   keyBindings,
+
+  onReturnToMenu,
 
 }: LocalGameCanvasProps) {
 
@@ -151,7 +164,7 @@ function LocalGameCanvas({
     onGameStateChange,
 
     pauseOnStart: false,
-
+    vsCpu,
   });
 
 
@@ -167,7 +180,8 @@ function LocalGameCanvas({
       stats={game.stats}
 
       ggpoStats={null}
-
+      vsCpu={vsCpu}
+      isMatchOver={game.gameState?.isMatchOver}
       isLoading={game.isLoading}
 
       loadingMessage={game.loadingMessage}
@@ -177,6 +191,10 @@ function LocalGameCanvas({
       onPauseToggle={game.handlePauseToggle}
 
       onRestart={game.handleRestart}
+
+      keyBindings={keyBindings}
+
+      onReturnToMenu={onReturnToMenu}
 
     />
 
@@ -272,6 +290,10 @@ function OnlineGameCanvas({
 
       onRestart={game.handleRestart}
 
+      keyBindings={keyBindings}
+
+      isOnline
+
       syncStatus={game.syncStatus}
 
       syncMessage={game.syncMessage}
@@ -306,6 +328,11 @@ interface GameCanvasShellProps {
 
   onRestart: () => void;
 
+  keyBindings: StoredKeyBindings;
+
+  isOnline?: boolean;
+  vsCpu?: boolean;
+  isMatchOver?: boolean;
   syncStatus?: SyncHealthStatus;
 
   syncMessage?: string;
@@ -336,6 +363,11 @@ function GameCanvasShell({
 
   onRestart,
 
+  keyBindings,
+
+  isOnline = false,
+  vsCpu = false,
+  isMatchOver = false,
   syncStatus,
 
   syncMessage,
@@ -343,6 +375,28 @@ function GameCanvasShell({
   onReturnToMenu,
 
 }: GameCanvasShellProps) {
+
+  const isTouch = useTouchMode();
+
+  const [moveList, setMoveList] = useState<{ resumeOnClose: boolean } | null>(null);
+
+  const openMoveList = () => {
+
+    const pauseGame = !isOnline && !isPaused;
+
+    if (pauseGame) onPauseToggle();
+
+    setMoveList({ resumeOnClose: pauseGame });
+
+  };
+
+  const closeMoveList = useCallback(() => {
+
+    if (moveList?.resumeOnClose) onPauseToggle();
+
+    setMoveList(null);
+
+  }, [moveList, onPauseToggle]);
 
   return (
 
@@ -366,7 +420,7 @@ function GameCanvasShell({
 
 
 
-        {isPaused && (
+        {isPaused && !moveList && (
 
           <div className="pause-overlay">
 
@@ -378,6 +432,8 @@ function GameCanvasShell({
 
               <button onClick={onRestart}>Restart</button>
 
+              <button onClick={openMoveList}>기술표</button>
+
             </div>
 
           </div>
@@ -385,6 +441,70 @@ function GameCanvasShell({
         )}
 
 
+
+        {isTouch && !isLoading && !isPaused && !moveList && <TouchControls />}
+
+        <div
+          className={`match-bar ${isTouch ? 'touch' : ''}`}
+          // Keep focus off these buttons, or a later Space/Enter would press them again.
+          onMouseDown={(event) => event.preventDefault()}
+        >
+
+          <button type="button" onClick={onReturnToMenu}>← 메뉴</button>
+
+          {!isLoading && (
+
+            <button type="button" className="move-list-btn" onClick={openMoveList}>기술표</button>
+
+          )}
+
+          {isMatchOver && (
+
+            <button type="button" className="move-list-btn" onClick={onRestart}>다시 하기</button>
+
+          )}
+
+          {!isLoading && !isMatchOver && isTouch && !isOnline && (
+
+            <button type="button" onClick={onPauseToggle}>일시정지</button>
+
+          )}
+
+        </div>
+
+        {moveList && (
+
+          <MoveList
+
+            commands={BASE_CHARACTER.commands}
+
+            players={
+
+              isTouch
+
+                ? []
+
+                : isOnline
+
+                  ? [{ label: '내 키', bindings: keyBindings.player1 }]
+
+                  : [
+
+                      { label: '1P', bindings: keyBindings.player1 },
+
+                      ...(vsCpu ? [] : [{ label: '2P', bindings: keyBindings.player2 }]),
+
+                    ]
+
+            }
+
+            isOnline={isOnline}
+
+            onClose={closeMoveList}
+
+          />
+
+        )}
 
         {showDebug && stats && <DebugStats stats={stats} ggpoStats={ggpoStats} />}
 

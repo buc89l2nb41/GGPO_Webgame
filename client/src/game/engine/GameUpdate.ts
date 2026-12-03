@@ -42,7 +42,7 @@ import {
   hasAttackButtonPressed,
 } from '../systems/motionInput';
 import { BASE_CHARACTER, getHitbox, getHurtbox, getStateData } from '../data/characters/BaseCharacter';
-import { boxesOverlap, applyKnockbackWithCornerPush } from '../systems/PhysicsSystem';
+import { boxesOverlap, applyKnockbackWithCornerPush, clampPlayerStageX } from '../systems/PhysicsSystem';
 
 /** Typical 60fps light attack frame data (SF-style) */
 const ATTACK_DATA: Record<string, { startup: number; active: number; recovery: number; damage: number; hitstun: number; blockstun: number }> = {
@@ -113,6 +113,7 @@ export function gameUpdate(state: GameState, inputs: [InputState, InputState]): 
   newState.players[1] = updatePlayerState(newState.players[1], 1, newState, justPressed[1]);
 
   newState = processHits(newState);
+  newState = holdRapidKickTarget(newState);
   newState = processSpecialCancels(newState, justPressed);
   newState = processLightChains(newState, justPressed);
 
@@ -1434,7 +1435,7 @@ function getHitReactionState(
     }
     return CharacterState.HIT_STUN_LIGHT;
   }
-  if (isLightAttackState(attackerState) || attackerState === CharacterState.SPECIAL_3) {
+  if (isLightAttackState(attackerState)) {
     return CharacterState.HIT_STUN_LIGHT;
   }
   if (isHeavyAttackState(attackerState)) {
@@ -1533,6 +1534,116 @@ function clearComboOnRecovery(
   };
 }
 
+/** True from the first rapid kick that lands until the last one: every kick in between connects. */
+function isHeldByRapidKicks(attacker: PlayerState, defender: PlayerState): boolean {
+  return (
+    attacker.state === CharacterState.SPECIAL_3
+    && attacker.attackHitsLanded > 0
+    && defender.hitstun > 0
+  );
+}
+
+/**
+ * Rapid kicks work like a grab that starts with a hit: whichever kick lands first
+ * restarts the series, so the opponent always takes all of them. The last one knocks down.
+ */
+function landRapidKick(
+  attacker: PlayerState,
+  defender: PlayerState,
+  attackData: { startup: number; damage: number; hitstun: number },
+): [PlayerState, PlayerState] {
+  const held = isHeldByRapidKicks(attacker, defender);
+  const kickIndex = held ? getRapidKickIndex(attacker.stateFrame) : 0;
+  const kickFrame = (attacker.stateFrame - attackData.startup) % GAME_CONFIG.RAPID_KICK_INTERVAL;
+
+  const nextAttacker: PlayerState = {
+    ...attacker,
+    stateFrame: attackData.startup + kickIndex * GAME_CONFIG.RAPID_KICK_INTERVAL + kickFrame,
+    attackHitsLanded: kickIndex + 1,
+    attackHitLanded: true,
+  };
+  const hitDefender: PlayerState = {
+    ...defender,
+    health: Math.max(0, defender.health - attackData.damage),
+    stateFrame: 0,
+    airHitPending: false,
+    airAttackUsed: false,
+    airJumpNeutral: false,
+    jumpWithForward: false,
+    jumpWithBackward: false,
+  };
+
+  if (kickIndex < GAME_CONFIG.RAPID_KICK_COUNT - 1) {
+    return [
+      nextAttacker,
+      {
+        ...hitDefender,
+        hitstun: attackData.hitstun,
+        state: CharacterState.HIT_STUN_LIGHT,
+        velocity: { x: 0, y: 0 },
+      },
+    ];
+  }
+
+  const { distance, velocity } = getKnockbackForHit(
+    GAME_CONFIG.DROPKICK_FINISHER_KNOCKBACK,
+    false,
+    false,
+    attacker.state,
+  );
+  const [pushedAttacker, pushedDefender] = applyKnockbackWithCornerPush(
+    nextAttacker,
+    hitDefender,
+    distance,
+    velocity,
+  );
+  return [
+    pushedAttacker,
+    {
+      ...pushedDefender,
+      hitstun: 0,
+      state: CharacterState.KNOCKDOWN,
+      isGrounded: true,
+      position: { ...pushedDefender.position, y: GAME_CONFIG.GROUND_Y },
+      velocity: { x: (attacker.facingRight ? 1 : -1) * velocity, y: 0 },
+    },
+  ];
+}
+
+/** Draws the opponent in to kicking distance, and down to the ground if they were jumping. */
+function holdRapidKickTarget(state: GameState): GameState {
+  const players: [PlayerState, PlayerState] = [...state.players];
+
+  for (let attackerIdx = 0; attackerIdx < 2; attackerIdx++) {
+    const attacker = players[attackerIdx];
+    const defender = players[1 - attackerIdx];
+    if (!isHeldByRapidKicks(attacker, defender)) continue;
+
+    const direction = attacker.facingRight ? 1 : -1;
+    const targetX = attacker.position.x + direction * GAME_CONFIG.RAPID_KICK_HOLD_DISTANCE;
+    const reachableX = clampPlayerStageX(targetX);
+
+    players[1 - attackerIdx] = {
+      ...defender,
+      position: {
+        x: defender.position.x + Math.round((reachableX - defender.position.x) / 3),
+        y: defender.position.y + Math.round((GAME_CONFIG.GROUND_Y - defender.position.y) / 3),
+      },
+      velocity: { x: 0, y: 0 },
+    };
+    // Against the wall there is no room behind the opponent, so the attacker steps back instead
+    players[attackerIdx] = {
+      ...attacker,
+      position: {
+        ...attacker.position,
+        x: attacker.position.x - Math.round((targetX - reachableX) / 3),
+      },
+    };
+  }
+
+  return { ...state, players };
+}
+
 function processHits(state: GameState): GameState {
   const newState: GameState = {
     ...state,
@@ -1573,8 +1684,10 @@ function processHits(state: GameState): GameState {
 
     const hurtbox = getHurtbox(BASE_CHARACTER, defender.state, defender.position);
     if (!hurtbox) continue;
-    if (isDefenderInvulnerable(defender)) continue;
-    if (!boxesOverlap(hitbox, hurtbox)) continue;
+    if (!isHeldByRapidKicks(attacker, defender)) {
+      if (isDefenderInvulnerable(defender)) continue;
+      if (!boxesOverlap(hitbox, hurtbox)) continue;
+    }
 
     const stateData = getStateData(BASE_CHARACTER, attacker.state);
     const knockback = stateData?.frameData?.knockback ?? 200;
@@ -1659,6 +1772,16 @@ function processHits(state: GameState): GameState {
           newState.comboCounts[attackerIdx] += 1;
         } else {
           newState.comboCounts[attackerIdx] = 1;
+        }
+
+        if (attacker.state === CharacterState.SPECIAL_3) {
+          [newState.players[attackerIdx], newState.players[defenderIdx]] =
+            landRapidKick(attacker, defender, attackData);
+          newState.hitstopRemaining = Math.max(
+            newState.hitstopRemaining,
+            getHitstopFrames(attacker.state, false),
+          );
+          continue;
         }
 
         const reactionState = getHitReactionState(attacker.state, attacker.attackHitsLanded);

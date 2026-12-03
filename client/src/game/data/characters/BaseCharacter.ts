@@ -47,8 +47,20 @@ export interface StateData {
   frameData?: FrameData;
 }
 
+/** Directions are written for a character facing right. */
+export type CommandDirection = 'right' | 'downRight' | 'down' | 'downLeft' | 'left';
+
+/** One line of the in-game move list. */
+export interface CommandMove {
+  name: string;
+  motion: CommandDirection[];
+  /** Button that finishes the command. Omit for moves done with directions only. */
+  button?: 'punch' | 'kick' | 'any';
+}
+
 export interface CharacterData {
   name: string;
+  commands: CommandMove[];
   walkSpeed: number;
   backwalkSpeed: number;
   jumpForce: number;
@@ -79,6 +91,13 @@ export const CROUCH_HURTBOX: HurtboxData = {
 
 export const BASE_CHARACTER: CharacterData = {
   name: 'Fighter',
+  commands: [
+    { name: '승룡권', motion: ['right', 'down', 'downRight'], button: 'punch' },
+    { name: '백열각', motion: ['down', 'downLeft', 'left'], button: 'kick' },
+    { name: '드롭킥', motion: ['down', 'downRight', 'right'], button: 'any' },
+    { name: '앞 대시', motion: ['right', 'right'] },
+    { name: '뒤 대시', motion: ['left', 'left'] },
+  ],
   walkSpeed: 400,
   backwalkSpeed: 320,
   jumpForce: Math.abs(GAME_CONFIG.JUMP_FORCE_FULL),
