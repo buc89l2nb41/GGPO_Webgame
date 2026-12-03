@@ -7,7 +7,6 @@ const UNSTABLE_AFTER_MS = 400;
 const RECOVER_AFTER_MS = 1200;
 const STALE_CONFIRMED_MS = 1200;
 const STALE_INPUT_MS = 1200;
-const MAX_FRAME_ADVANTAGE = 10;
 const MAX_FRAME_DRIFT = 2;
 const RECOVERY_ATTEMPTS = 3;
 const RECOVERY_TIMEOUT_MS = 2000;
@@ -64,7 +63,6 @@ export class SyncHealthMonitor {
     now: number;
     currentFrame: number;
     lastConfirmedFrame: number;
-    frameAdvantage: number;
     peerConnected: boolean;
     getChecksum: () => number;
     sendSyncCheck: (message: SyncCheckMessage) => void;
@@ -96,8 +94,7 @@ export class SyncHealthMonitor {
 
     const staleConfirmed = params.now - this.lastConfirmedAdvanceAt > STALE_CONFIRMED_MS;
     const staleInput = params.now - this.lastRemoteInputAt > STALE_INPUT_MS;
-    const highAdvantage = params.frameAdvantage >= MAX_FRAME_ADVANTAGE;
-    const unhealthy = staleConfirmed || staleInput || highAdvantage;
+    const unhealthy = staleConfirmed || staleInput;
 
     if (!unhealthy) {
       this.unhealthySince = null;
@@ -114,7 +111,7 @@ export class SyncHealthMonitor {
     const unhealthyDuration = params.now - this.unhealthySince;
 
     if (unhealthyDuration >= UNSTABLE_AFTER_MS && this.status === 'synced') {
-      this.setStatus('unstable', this.describeUnhealthy(staleConfirmed, staleInput, highAdvantage));
+      this.setStatus('unstable', staleInput ? 'Waiting for opponent input...' : 'Opponent inputs delayed');
     }
 
     if (unhealthyDuration >= RECOVER_AFTER_MS && this.status === 'unstable') {
@@ -142,7 +139,6 @@ export class SyncHealthMonitor {
       localChecksum: number;
       now: number;
       lastConfirmedFrame: number;
-      frameAdvantage: number;
       peerConnected: boolean;
       getChecksum: () => number;
       sendSyncCheck: (message: SyncCheckMessage) => void;
@@ -259,16 +255,5 @@ export class SyncHealthMonitor {
   private setStatus(status: SyncHealthStatus, message: string): void {
     this.status = status;
     this.message = message;
-  }
-
-  private describeUnhealthy(
-    staleConfirmed: boolean,
-    staleInput: boolean,
-    highAdvantage: boolean,
-  ): string {
-    if (staleInput) return 'Waiting for opponent input...';
-    if (staleConfirmed) return 'Opponent inputs delayed';
-    if (highAdvantage) return 'Sync unstable';
-    return 'Sync unstable';
   }
 }

@@ -214,7 +214,6 @@ export function useOnlineGameCanvas({
           localChecksum: getChecksum(),
           now: performance.now(),
           lastConfirmedFrame: ggpo.getStats().lastConfirmedFrame,
-          frameAdvantage: ggpo.getFrameAdvantage(),
           peerConnected: peerConnection.getState() === 'connected',
           getChecksum,
           sendSyncCheck,
@@ -275,6 +274,11 @@ export function useOnlineGameCanvas({
 
           let framesSimulated = 0;
           while (accumulator >= FRAME_TIME_MS && framesSimulated < MAX_FRAME_SKIP) {
+            if (ggpo.isWaitingForRemote()) {
+              accumulator = 0;
+              break;
+            }
+
             const localInput = inputSystem!.getInput(0);
             ggpo.addLocalInput(localInput);
 
@@ -310,7 +314,6 @@ export function useOnlineGameCanvas({
           now: currentTime,
           currentFrame: ggpoStatsNow.currentFrame,
           lastConfirmedFrame: ggpoStatsNow.lastConfirmedFrame,
-          frameAdvantage: ggpo.getFrameAdvantage(),
           peerConnected: peerConnection.getState() === 'connected',
           getChecksum,
           sendSyncCheck,

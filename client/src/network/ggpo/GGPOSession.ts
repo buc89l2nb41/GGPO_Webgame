@@ -34,8 +34,8 @@ export interface GGPOCallbacks {
 
 const DEFAULT_CONFIG: GGPOConfig = {
   inputDelay: 2,
-  maxRollbackFrames: 8,
-  maxPredictionFrames: 8,
+  maxRollbackFrames: 10,
+  maxPredictionFrames: 10,
   syncTestEnabled: false,
 };
 
@@ -105,7 +105,7 @@ export class GGPOSession {
   }
 
   addRemoteInput(frame: number, encodedInput: number): void {
-    if (this.sessionState !== 'running') return;
+    if (this.sessionState === 'disconnected') return;
     
     const predictionMismatch = this.inputBuffer.addRemoteInput(frame, encodedInput);
     
@@ -122,21 +122,17 @@ export class GGPOSession {
       return this.gameState;
     }
 
-    const framesToSimulate = this.shouldSynchronize() ? 1 : 1;
-    
-    for (let i = 0; i < framesToSimulate; i++) {
-      this.stateManager.saveState(this.currentFrame, this.gameState);
-      this.callbacks.onSaveState(this.currentFrame);
-      
-      const inputs = this.inputBuffer.getInputsForFrame(
-        this.currentFrame, 
-        this.localPlayerIndex
-      );
-      
-      this.gameState = this.callbacks.onAdvanceFrame(this.gameState, inputs);
-      this.currentFrame++;
-      this.stats.currentFrame = this.currentFrame;
-    }
+    this.stateManager.saveState(this.currentFrame, this.gameState);
+    this.callbacks.onSaveState(this.currentFrame);
+
+    const inputs = this.inputBuffer.getInputsForFrame(
+      this.currentFrame,
+      this.localPlayerIndex
+    );
+
+    this.gameState = this.callbacks.onAdvanceFrame(this.gameState, inputs);
+    this.currentFrame++;
+    this.stats.currentFrame = this.currentFrame;
 
     this.updateSyncFrame();
     
@@ -176,9 +172,9 @@ export class GGPOSession {
     }
   }
 
-  private shouldSynchronize(): boolean {
-    const unconfirmedFrames = this.currentFrame - this.inputBuffer.getLastConfirmedFrame();
-    return unconfirmedFrames < this.config.maxPredictionFrames;
+  /** Going further ahead would need a rollback longer than the saved states. */
+  isWaitingForRemote(): boolean {
+    return this.getFrameAdvantage() >= this.config.maxPredictionFrames;
   }
 
   private updateSyncFrame(): void {

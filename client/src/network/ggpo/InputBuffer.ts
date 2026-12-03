@@ -28,7 +28,6 @@ export class InputBuffer {
   private remoteInputs: Map<number, FrameInput> = new Map();
   private config: InputBufferConfig;
   private lastConfirmedFrame: number = -1;
-  private lastPredictedFrame: number = -1;
   private pendingInputs: Array<{ frame: number; encodedInput: number }> = [];
 
   constructor(config: Partial<InputBufferConfig> = {}) {
@@ -94,18 +93,13 @@ export class InputBuffer {
 
     const predicted = this.predictInput(this.remoteInputs, frame);
     
-    if (!this.remoteInputs.has(frame)) {
-      this.remoteInputs.set(frame, {
-        frame,
-        input: predicted,
-        predicted: true,
-        confirmed: false,
-      });
-      
-      if (frame > this.lastPredictedFrame) {
-        this.lastPredictedFrame = frame;
-      }
-    }
+    // Replaces the older guess after a rollback, so it is compared with what was really used.
+    this.remoteInputs.set(frame, {
+      frame,
+      input: predicted,
+      predicted: true,
+      confirmed: false,
+    });
 
     return predicted;
   }
@@ -166,6 +160,5 @@ export class InputBuffer {
     this.remoteInputs.clear();
     this.pendingInputs = [];
     this.lastConfirmedFrame = -1;
-    this.lastPredictedFrame = -1;
   }
 }
